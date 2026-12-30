@@ -1,61 +1,202 @@
-# Demo Devices Template
+# St. Louis Transit
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+The **next bus departures** in real time, the **light rail timetable** and
+the **status of the two light rail lines** (Red Line and Blue Line) near your
+home in St. Louis (Missouri and the Illinois side), in Gladys.
 
-## What you get
+Unofficial integration: it is not affiliated with, nor endorsed by, the
+Bi-State Development Agency. It carries no logo of the agency and no
+displayed name carries its brand: the terms of the data allow no trademark of
+the agency, "including any confusingly similar variants", in association
+with the data. "St. Louis" in the device names is the city.
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+**Data: Bi-State Development Agency**
+([developer resources](https://www.metrostlouis.org/developer-resources/)),
+provided "as is". MetroLink and MetroBus are or may be trademarks of the
+Bi-State Development Agency; they are named here only to say where the data
+comes from.
 
-## Configuration
+It was tested against the live feeds of the agency, never in a real home:
+tell us on the Gladys forum how it behaves for you.
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
+## Get started in 3 steps
 
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+No technical knowledge is needed, and no account: there is **nothing to
+create, no key**.
 
-## Actions
+1. **Check the address of your house in Gladys**: _Settings → Houses_. The
+   house must have a position on the map. The integration uses it to find the
+   stops near you. The position stays in your Gladys.
+2. **Install the integration** from the integration catalog, and accept the
+   access to the house location. Open its configuration page and press
+   **Save**, without filling anything in.
+3. Open the **Discover** tab of the integration. The 3 stops closest to your
+   home are offered there, with their name and the direction of their routes,
+   e.g. "St. Louis – Central West End Transit Center (42 → …)", as well as
+   the **St. Louis – Light rail** device. Press **Add** on each one you want.
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
+That's it. You now get the **next departures** at each stop and the status of
+the light rail.
+
+The message at the top of the configuration page tells you what to do next.
+Once the devices are added, it ends with the attribution of the data.
+
+Device names start with **St. Louis –**, so they are easy to find in the
+device list of Gladys. You can rename them freely in Gladys.
+
+### Showing the departures on the dashboard
+
+1. Open the dashboard, then press **Edit**.
+2. Add a widget and choose **St. Louis departures**.
+3. Choose the stop, then save.
+
+The **Light rail status** widget is added the same way.
+
+Departures tracked in real time are green. Scheduled times carry a **~** and
+are grey: "~12 min" means "scheduled in 12 minutes".
+
+## Where the departures come from
+
+- **Buses**: the real-time predictions of the agency (GTFS-Realtime, open, no
+  key, HTTPS), read once a minute for all your stops at once. The agency
+  rebuilds them about every minute: one minute is also the shortest interval.
+- **Light rail**: the real-time feed carries no light rail train (checked in
+  December 2026). A station served only by the light rail shows the
+  **timetable** (grey, with a **~**), from Transitous. Should the agency add
+  the trains to its feed, a new version of the integration will read them.
+- **Directions and stop descriptions**: Transitous, a free community service,
+  asked about once a day per stop (a restart of the integration asks again).
+- **Route numbers**: the agency numbers its routes anew at every service
+  change. The integration reads the route list of the current timetable once
+  a day (a few bytes when nothing changed) so the routes keep their numbers
+  ("70", "12X"). On the day of a change, a stop filtered on a route may show
+  `Unknown` for up to an hour, never a wrong "no departure".
+- **Light rail status**: the service alerts of the agency, read every 2
+  minutes.
+
+When the server answers with an error, is overloaded (HTTP 429, 5xx) or does
+not answer, the integration leaves it alone for a minute, then 2, 4… up to 6
+hours, or longer if the server asks for it (`Retry-After`, capped at 6
+hours). This pause survives a restart of the integration. One failed read
+changes nothing on the devices; after 3 failed reads in a row (or 5 minutes),
+they show 999 and an empty route (stops), `Unknown` (lines) and "No data
+right now" in the summary, and the status line of the integration says when
+the next try is, until the next good read.
+
+**The feeds may be withdrawn.** The rights of the agency's terms are
+"limited and revocable", and the data may stop without notice. If a feed
+disappears (HTTP 404 or 410, a web page or an error document served in its
+place, a redirect loop) or is refused (HTTP 401 or 403), the devices show
+999 / `Unknown` after 3 reads, never the last departures, and the status line
+says the feed is gone or refused, with the link to the developer page. The
+integration then reads it again after 5 minutes, 10, 30, then once an hour,
+until it comes back.
+
+**A stopped feed.** If the real-time feed has not been updated for over 10
+minutes, or carries no date, no departure is shown and the stops fail with a
+message (999 after 3 reads). At night, a feed without any trip is normal: the
+stops show no departure, without an error.
+
+## Watching other stops (work, school…)
+
+1. At the bottom of the configuration page, press **Find a stop**. Type a
+   street, a station or the stop number, e.g. "Civic Center" or "Grand
+   Magnolia".
+2. The answer lists the stops with their number and the direction of their
+   routes, e.g. `4088 — Grand at Magnolia SB (70 → …)`.
+3. Copy the number (`4088`) in **Stops**, save, then add the stop in the
+   **Discover** tab.
+
+Each bay of a transit center has its own number: Civic Center Transit Center
+is `249`, `7653`, `7852`, `14496` and `15707`, each with its routes. A light
+rail station has a number of its own too (`10622` for Civic Center Station).
+
+### Going further
+
+The **Stops** field accepts several numbers separated by commas, a route
+filter after `@` and a name after `:`.
+
+| Entry                 | Meaning                              |
+| --------------------- | ------------------------------------ |
+| `4088`                | every route calling at stop 4088     |
+| `4088@70`             | route 70 only                        |
+| `14496@10\|30`        | routes 10 and 30                     |
+| `4088@70:Bus to work` | route 70, displayed as "Bus to work" |
+| `10622`               | Civic Center Station (light rail)    |
+
+Routes are named by their number, as signed: `70`, `12X`. The light rail
+lines are `Red Line` and `Blue Line`.
+
+## What each device holds
+
+**Stop:**
+
+- **Next departure**, **Departure 2**…: the minutes to wait. 999 means no
+  departure is coming, or no data right now.
+- **Next departure route**…: the route ("70", "Red Line").
+- **Next departures**: a summary, e.g. `70 3 min · 10 11 min`.
+
+**Light rail:** for each line (Red Line, Blue Line), a **status** (`Normal`,
+`Disrupted`, `Notice` or `Unknown`) and the **message** of the alert. The
+alerts of the agency carry neither effect nor severity, and name the stations
+as well as the lines (single-tracking, a station closed, a shuttle bus). So:
+
+- an alert naming a line is a **notice** for that line;
+- it is a **disruption** when its title says the service is stopped
+  ("suspended", "cancelled", "not running", "no Red Line service"…), unless
+  it says the service is back ("resumes", "restored");
+- an alert about an **elevator or an escalator** is left out: the trains run;
+- an alert naming no route but speaking of the light rail counts for both
+  lines; one naming neither a route nor the light rail is ignored;
+- `Unknown`: the alerts feed is more than 10 minutes old (its message says
+  so), an alert names a route the current timetable does not know yet, or the
+  feed has not been read for a while.
 
 ## Scenes
 
-The integration adds its own cards to the scene editor (Gladys 5.1 or
-later), under the **Integrations** category:
+**Triggers:**
 
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
+- **Departure approaching**: a departure gets under 1, 2, 3, 5, 10 or 15
+  minutes. Example: "when the 70 is 5 minutes away, turn the hall light on".
+- **Line status changed**: a line is disrupted, gets back to normal, or
+  receives a notice. Example: "if the Red Line is disrupted, send me a
+  message".
 
-## Dashboard
+**Actions:**
 
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
+- **Read the next departures**: e.g. a message every morning "Your 70 comes
+  in {{minutes}} minutes".
+- **Read a line status**: returns the status, the message and `normal` (true
+  or false).
 
 ## Troubleshooting
 
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+| Message or symptom                                    | What to do                                                                                             |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| "set the address of your house"                       | _Settings → Houses_: place the house on the map, then save the configuration of the integration again. |
+| "Gladys did not share the location of your house"     | Reinstall the integration and accept the location access, or type stop numbers.                        |
+| Nothing in the Discover tab                           | Read the message of the configuration page: it says what is missing.                                   |
+| "Stop … is not in the St. Louis stop list"            | Check the number. A brand new stop comes with the next version of the integration.                     |
+| "St. Louis did not answer well lately: next try in …" | Nothing to do: the integration tries again by itself at that time; the devices show 999 / `Unknown`.   |
+| "The St. Louis open data feed is gone"                | The agency withdrew or moved the feed: watch the updates of this integration.                          |
+| "…route numbers not known yet (new service)"          | A service change: nothing to do, it clears within an hour.                                             |
+| "…has not been updated for … min"                     | The agency's feed has stopped: nothing to do, the devices come back with it.                           |
+| A stop stays at 999                                   | No departure coming (at night), or a route filter matching no route of the stop.                       |
+
+## Privacy, data and licences
+
+- The house location is only used to look the nearby stops up, in the stop
+  list shipped with the integration: it is sent nowhere.
+- Data: the static GTFS (the stop list, updated with every version, and the
+  route list read once a day), the real time and the service alerts,
+  published by the Bi-State Development Agency on its
+  [developer resources page](https://www.metrostlouis.org/developer-resources/),
+  which grants "non-exclusive, limited and revocable rights to use,
+  reproduce, and redistribute" the data, "as is" and "as available"; the
+  agency keeps the title to the data.
+- MetroLink and MetroBus are or may be trademarks of the Bi-State
+  Development Agency; this integration is unofficial, not affiliated with nor
+  endorsed by the agency.
+- Directions, stop descriptions and the light rail timetable:
+  [Transitous](https://transitous.org/sources/), a free community service.
+- Integration code: Apache 2.0 licence.

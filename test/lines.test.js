@@ -1,0 +1,394 @@
+// -----------------------------------------------------------------------------
+// The light rail status, from the GTFS-Realtime service alerts
+// (StlRealTimeAlerts.pb).
+// -----------------------------------------------------------------------------
+
+import { test, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  clearLineStatusMemory,
+  classifyAlert,
+  fetchLineStatus,
+  boundMessage,
+  isActive,
+  MAX_MESSAGE,
+  LINE_STATUS,
+  parseAlerts,
+  pickText,
+} from '../src/api/lines.js';
+import { clearRealtimeCache, UNKNOWN_ROUTES_MESSAGE } from '../src/api/realtime.js';
+import { decodeAlerts } from '../src/api/gtfsRealtime.js';
+import { normalizeConfig } from '../src/config.js';
+import { NETWORK } from '../src/network.js';
+import { alertsFeed, lineAlert, routeOf } from './helpers/fixtures.js';
+import { restoreFetch, stubFetch } from './helpers/stubFetch.js';
+
+const NOW_MS = 1_760_100_000_000;
+const NOW = NOW_MS / 1000;
+const ALERTS = new URL(NETWORK.realtime.alertsUrl).pathname;
+
+const feedAt = (alerts) => alertsFeed(alerts, NOW);
+const statuses = (status) => Object.fromEntries(status.lines.map((line) => [line.id, line.status]));
+const read = (alerts, language = 'en') =>
+  parseAlerts(decodeAlerts(alertsFeed(alerts)), { language, now: NOW_MS });
+
+beforeEach(() => {
+  clearRealtimeCache();
+  clearLineStatusMemory();
+});
+afterEach(() => restoreFetch());
+
+test('no alert: every line runs normally', () => {
+  const status = read([]);
+  assert.ok(status.lines.every((line) => line.status === LINE_STATUS.NORMAL && !line.message));
+  assert.deepEqual(
+    status.lines.map((line) => line.id),
+    NETWORK.lines.map((line) => line.id),
+  );
+});
+
+test('a line alert disrupts its line only, with its message', () => {
+  const status = read([lineAlert('red')], 'fr');
+  assert.equal(statuses(status).red, LINE_STATUS.DISRUPTED);
+  assert.equal(statuses(status).blue, LINE_STATUS.NORMAL);
+  // No French text: the English one rather than nothing.
+  assert.equal(
+    status.lines.find((line) => line.id === 'red').message,
+    'Red Line service suspended due to weather.',
+  );
+});
+
+test('accessibility and future alerts leave the line running', () => {
+  const status = read([
+    // An elevator: an accessibility issue.
+    lineAlert('blue', 'Elevator out of service', { effect: 11 }),
+    // Next weekend's closure, announced today.
+    lineAlert('red', 'Weekend closure', {
+      activePeriods: [{ start: NOW + 86_400 * 5, end: NOW + 86_400 * 6 }],
+    }),
+  ]);
+  assert.ok(status.lines.every((line) => line.status === LINE_STATUS.NORMAL));
+});
+
+// --- The words of the title: the feed has no effect nor severity ---------------
+
+/** An alert as the feed writes it: the lines and some stops, no effect. */
+const written = (lineIds, title, description) => ({
+  informedEntities: lineIds.flatMap((id) => [
+    { routeId: routeOf(id), stopId: '10622' },
+    { routeId: routeOf(id), stopId: '10623' },
+  ]),
+  headerText: [{ text: title, language: 'en' }],
+  descriptionText: description ? [{ text: description, language: 'en' }] : [],
+});
+const tidied = (alerts, language = 'en') =>
+  parseAlerts(NETWORK.realtime.tidyAlerts(decodeAlerts(alertsFeed(alerts))), {
+    language,
+    now: NOW_MS,
+  });
+
+test('an alert naming a line and some stops is a notice, on the lines it names', () => {
+  for (const title of [
+    'Union Station and Civic Center Stations Single-Track',
+    'Blue Line Trains Will Only Operate Between Fairview Heights and Forest Park',
+    'Red Line delays of 10 minutes',
+    // The service is back: worth showing, not a disruption.
+    'MetroLink Resumes Service to Lambert Airport Terminal #1',
+    'Red Line service restored after suspension',
+    'Service no longer suspended at Grand',
+    // "Out of service" is what the agency writes of an elevator.
+    'Ticket machines out of service',
+  ]) {
+    const status = tidied([written(['red'], title)]);
+    assert.deepEqual(
+      statuses(status),
+      { red: LINE_STATUS.NOTICE, blue: LINE_STATUS.NORMAL },
+      title,
+    );
+    assert.equal(status.lines[0].message, title);
+  }
+  const both = tidied([written(['red', 'blue'], 'Single tracking tonight')]);
+  assert.deepEqual(statuses(both), { red: LINE_STATUS.NOTICE, blue: LINE_STATUS.NOTICE });
+});
+
+test('a title saying that the service is stopped is a disruption, whatever the words', () => {
+  for (const title of [
+    'Red Line service suspended',
+    'MetroLink suspends service downtown',
+    'Suspension of the Red Line',
+    'Red Line trips canceled',
+    'Red Line trips cancelled',
+    'Cancellations on the Red Line',
+    'Cancelation of a train', // one l: read too, or as a notice, never normal
+    'Red Line is not running',
+    'Red Line not operating tonight',
+    'Trains will not run tonight',
+    'Trains do not operate west of Grand',
+    'Red Line shut down',
+    'Red Line shutdown this weekend',
+    'Trains halted at Grand',
+    'No service at Civic Center',
+    'No Red Line service',
+    'No MetroLink service',
+    'No light rail service',
+    'No train service',
+    'No rail service',
+    'No Red or Blue Line service',
+    'No Red and Blue Line service',
+    // Still stopped: the service has not resumed yet.
+    'Service suspended, expected to resume at 6 PM',
+    'Red Line suspended until service can resume',
+  ]) {
+    const status = statuses(tidied([written(['red'], title)]));
+    const expected = title.startsWith('Cancelation') ? status.red : LINE_STATUS.DISRUPTED;
+    assert.equal(status.red, expected, title);
+    assert.notEqual(status.red, LINE_STATUS.NORMAL, title);
+    assert.equal(status.blue, LINE_STATUS.NORMAL, title);
+  }
+  // The same for an alert naming the route only, without any stop.
+  const whole = { ...written([], 'Red Line suspended'), informedEntities: [{ routeId: '20008R' }] };
+  assert.equal(statuses(tidied([whole])).red, LINE_STATUS.DISRUPTED);
+  // The words that say it is back, one by one.
+  for (const back of [
+    'resumes',
+    'resumed',
+    'restored',
+    'reopens',
+    'reopened',
+    'no longer applies',
+    'back to normal',
+    'lifted',
+    'has ended',
+  ]) {
+    const title = `Red Line suspension: ${back}`;
+    assert.equal(statuses(tidied([written(['red'], title)])).red, LINE_STATUS.NOTICE, title);
+  }
+  // A disruption wins over a notice of the same line, and gives its message.
+  const status = tidied([
+    written(['red'], 'Single tracking'),
+    written(['red'], 'No Red Line service'),
+  ]);
+  assert.equal(status.lines[0].status, LINE_STATUS.DISRUPTED);
+  assert.equal(status.lines[0].message, 'No Red Line service');
+  // The words never disrupt a line an alert does not name.
+  const bus = written([], 'Route 70 trips cancelled');
+  bus.informedEntities = [{ routeId: '19972' }];
+  assert.ok(tidied([bus]).lines.every((line) => line.status === LINE_STATUS.NORMAL));
+});
+
+test('an elevator out of service leaves the lines alone: the trains run', () => {
+  for (const alert of [
+    written(
+      ['red', 'blue'],
+      'Out Of Service',
+      'Elevator out of service.\r\nEast Riverfront Station Eastbound',
+    ),
+    written(['red'], 'Escalator closed at Grand'),
+    written(['red'], 'Elevators unavailable at Civic Center'),
+  ]) {
+    assert.ok(tidied([alert]).lines.every((line) => line.status === LINE_STATUS.NORMAL));
+  }
+  // An elevator that stops the service is no detail.
+  const fire = written(['red'], 'Service suspended at Grand: elevator fire');
+  assert.equal(statuses(tidied([fire])).red, LINE_STATUS.DISRUPTED);
+});
+
+test('an alert naming no route is about both lines when it speaks of the light rail', () => {
+  const nameless = (title, informedEntities = []) => ({
+    informedEntities,
+    headerText: [{ text: title, language: 'en' }],
+  });
+  for (const title of [
+    'MetroLink holiday schedule',
+    'Light rail delays',
+    'Red Line and buses late',
+  ]) {
+    assert.deepEqual(
+      statuses(tidied([nameless(title)])),
+      { red: LINE_STATUS.NOTICE, blue: LINE_STATUS.NOTICE },
+      title,
+    );
+  }
+  assert.equal(statuses(tidied([nameless('Blue Line: no service')])).blue, LINE_STATUS.DISRUPTED);
+  // An alert naming stops only is read the same way.
+  const stopOnly = nameless('MetroLink detour', [{ stopId: '10622' }]);
+  assert.equal(statuses(tidied([stopOnly])).red, LINE_STATUS.NOTICE);
+  // One that speaks of something else is not theirs.
+  for (const title of ['Offices closed on Monday', 'Buses on a holiday schedule']) {
+    assert.equal(statuses(tidied([nameless(title)])).red, LINE_STATUS.NORMAL, title);
+  }
+  // A bus alert mentioning the light rail names its route: not theirs either.
+  const shuttle = nameless('Route 70 will not serve the MetroLink station', [{ routeId: '19972' }]);
+  assert.equal(statuses(tidied([shuttle])).red, LINE_STATUS.NORMAL);
+});
+
+test('the lines are matched by label, in both service periods', () => {
+  // Literal ids, read in the static GTFS of 2026-12: a typo in src/network.js
+  // would leave the lines "Normal" forever.
+  assert.deepEqual(
+    NETWORK.lines.map((line) => [line.id, line.routes]),
+    [
+      ['red', ['Red Line']],
+      ['blue', ['Blue Line']],
+    ],
+  );
+  for (const [red, blue] of [
+    ['20008R', '20008B'],
+    ['20010R', '20010B'],
+    ['MLR', 'MLB'],
+  ]) {
+    const status = read([
+      { effect: 1, informedEntities: [{ routeId: red }], headerText: [{ text: 'A' }] },
+      { effect: 6, informedEntities: [{ routeId: blue }], headerText: [{ text: 'B' }] },
+    ]);
+    assert.deepEqual(statuses(status), { red: LINE_STATUS.DISRUPTED, blue: LINE_STATUS.NOTICE });
+    // Nothing of the network's own fields leaks into a published line.
+    assert.ok(status.lines.every((line) => !('routes' in line)));
+  }
+});
+
+test('an alert naming a route no table knows: unknown, never normal', () => {
+  const unknown = {
+    informedEntities: [{ routeId: '29999R' }],
+    headerText: [{ text: 'Something', language: 'en' }],
+  };
+  for (const language of ['en', 'fr']) {
+    const status = read([unknown], language);
+    for (const line of status.lines) {
+      assert.equal(line.status, LINE_STATUS.UNKNOWN);
+      assert.equal(line.message, UNKNOWN_ROUTES_MESSAGE[language]);
+      assert.ok(!('routes' in line));
+    }
+  }
+  // What another alert says of a line still stands.
+  const mixed = read([unknown, lineAlert('red')]);
+  assert.deepEqual(statuses(mixed), { red: LINE_STATUS.DISRUPTED, blue: LINE_STATUS.UNKNOWN });
+  // An alert over says nothing about now.
+  const over = { ...unknown, activePeriods: [{ start: NOW - 7200, end: NOW - 3600 }] };
+  assert.equal(statuses(read([over])).red, LINE_STATUS.NORMAL);
+});
+
+test('a detour is a notice, the worst status wins, messages of that status only', () => {
+  const status = read([
+    lineAlert('red', 'Trains run on a modified schedule.', { effect: 6 }),
+    lineAlert('blue', 'Blue Line: reduced service.', { effect: 4 }),
+    lineAlert('blue', 'No Blue Line after 18:00.'),
+  ]);
+  assert.equal(statuses(status).red, LINE_STATUS.NOTICE);
+  const blue = status.lines.find((line) => line.id === 'blue');
+  assert.equal(blue.status, LINE_STATUS.DISRUPTED);
+  assert.equal(blue.message, 'No Blue Line after 18:00.');
+});
+
+test('helpers: texts, periods, effects', () => {
+  const texts = [
+    { text: 'Hello', language: 'en-CA' },
+    { text: 'Bonjour', language: 'fr' },
+  ];
+  assert.equal(pickText(texts, 'fr'), 'Bonjour');
+  assert.equal(pickText(texts, 'en'), 'Hello');
+  assert.equal(pickText([{ text: 'Only' }], 'fr'), 'Only');
+  assert.equal(pickText(undefined, 'fr'), '');
+  assert.equal(isActive({ activePeriods: [] }, NOW), true);
+  assert.equal(isActive({ activePeriods: [{ start: NOW - 10 }] }, NOW), true);
+  assert.equal(isActive({ activePeriods: [{ end: NOW - 10 }] }, NOW), false);
+  assert.equal(classifyAlert({ effect: 3 }), LINE_STATUS.DISRUPTED);
+  assert.equal(classifyAlert({ effect: 7, severity: 4 }), LINE_STATUS.DISRUPTED);
+  assert.equal(classifyAlert({ effect: 7 }), LINE_STATUS.NOTICE);
+});
+
+test('a title that says nothing gives way to the description, on one line', async () => {
+  stubFetch({
+    [ALERTS]: feedAt([
+      written(['blue'], 'Service Alert', 'Blue Line trains single-track\r\nat Forest Park.\n'),
+      // A title saying more is kept, flattened.
+      written(['red'], 'Red Line\r\non a holiday schedule', 'Long text.'),
+    ]),
+  });
+  const status = await fetchLineStatus(normalizeConfig(), { now: NOW_MS });
+  const message = (id) => status.lines.find((line) => line.id === id).message;
+  assert.equal(message('blue'), 'Blue Line trains single-track at Forest Park.');
+  assert.equal(message('red'), 'Red Line on a holiday schedule');
+  assert.equal(statuses(status).blue, LINE_STATUS.NOTICE);
+});
+
+test('the status is read from the open alerts feed, without a key', async () => {
+  const calls = stubFetch({ [ALERTS]: feedAt([lineAlert('red')]) });
+  const status = await fetchLineStatus(normalizeConfig(), { now: NOW_MS });
+  assert.equal(statuses(status).red, LINE_STATUS.DISRUPTED);
+  assert.equal(calls[0].url, NETWORK.realtime.alertsUrl);
+  // Some operators refuse a strict protobuf Accept header (HTTP 406): */* is kept.
+  assert.match(calls[0].headers.Accept, /\*\/\*/);
+  // The protobuf feed, as fresh as the TripUpdates (src/network.js).
+  assert.match(calls[0].url, /Alerts\.pb$/);
+});
+
+test('only the generic titles give way, and only when every title is one', () => {
+  const tidy = (titles, description = 'What happens.') =>
+    NETWORK.realtime.tidyAlerts({
+      timestamp: 1,
+      alerts: [
+        {
+          headerText: titles.map((text) => ({ text, language: 'en' })),
+          descriptionText: [{ text: description, language: 'en' }],
+        },
+      ],
+    }).alerts[0].headerText[0].text;
+  for (const title of [
+    'Out Of Service',
+    'OUT OF SERVICE.',
+    'Service Alert',
+    'Service change',
+    'Service advisory',
+    'Service notice',
+    'Stop closure',
+    'detour',
+    'Reroute',
+    'Notice!',
+    'Alert',
+  ]) {
+    assert.equal(tidy([title]), 'What happens.', title);
+  }
+  // A title saying more is kept, as written.
+  for (const title of ['Detour on Grand', '#70 Grand Service Change', 'Elevator out of service']) {
+    assert.equal(tidy([title]), title);
+  }
+  // A mix keeps its titles.
+  assert.equal(tidy(['Detour', 'Detour on Grand']), 'Detour');
+  // A blank description does not replace a title.
+  assert.equal(tidy(['Out Of Service'], ' \r\n '), 'Out Of Service');
+  // A huge text is cut before the regular expressions run.
+  assert.ok(tidy(['DETOUR'], 'x '.repeat(100_000)).length <= 2_000);
+});
+
+test('the messages of one line are told apart, not run together', () => {
+  const status = read([
+    lineAlert('red', 'The following stops will be closed: A'),
+    lineAlert('red', 'The following stops will be closed: B'),
+  ]);
+  assert.equal(
+    status.lines.find((line) => line.id === 'red').message,
+    'The following stops will be closed: A · The following stops will be closed: B',
+  );
+});
+
+test('the real-time feeds are read in HTTPS from the agency’s server', async () => {
+  assert.match(NETWORK.realtime.alertsUrl, /^https:\/\/gtfs\.metrostlouis\.org\/StlRealTime/);
+  assert.match(NETWORK.realtime.tripUpdatesUrl, /^https:\/\/gtfs\.metrostlouis\.org\/StlRealTime/);
+  const calls = stubFetch({ [ALERTS]: feedAt([]) });
+  await fetchLineStatus(normalizeConfig(), { now: NOW_MS });
+  assert.equal(new URL(calls[0].url).protocol, 'https:');
+});
+
+test('the message of a line is bounded, cut at a word', () => {
+  const long = Array.from({ length: 4000 }, (_, index) => `word${index}`).join(' ');
+  const status = read([lineAlert('red', long)]);
+  const message = status.lines.find((line) => line.id === 'red').message;
+  assert.ok(message.length <= MAX_MESSAGE, `length ${message.length}`);
+  assert.ok(message.length > MAX_MESSAGE - 20);
+  assert.ok(message.endsWith('…'));
+  assert.match(message.slice(0, -1), /word\d+$/);
+  assert.equal(boundMessage('short'), 'short');
+  assert.equal(boundMessage('x'.repeat(MAX_MESSAGE)), 'x'.repeat(MAX_MESSAGE));
+  assert.equal(boundMessage('x'.repeat(MAX_MESSAGE + 1)).length, MAX_MESSAGE);
+});
