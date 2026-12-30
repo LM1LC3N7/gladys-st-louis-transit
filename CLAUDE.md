@@ -90,7 +90,7 @@ src/devices/publish.js        publishes only to the features the created device 
 src/devices/readings.js       last reading per device, shared with the widgets
 src/devices/refreshLoop.js    the container's own ticker over the created devices
 src/devices/outage.js         reads failing in a row: unknown states once, status line
-src/scenes/triggers.js        scene events, computed between two polls of a device
+src/scenes/triggers.js        scene events, computed from the consecutive polls of a device
 src/scenes/actions.js         scene actions: a fresh read handed to the scene
 src/widgets/index.js          dashboard widgets
 scripts/feed-age.mjs          measures the freshness of the feed (by hand, one night)
@@ -125,8 +125,9 @@ cards.
   rail trip** either time. Later that morning: 124 trips running, 15 cancelled
   (no stop, no route_id, listed for the whole day), every one with a
   `start_date`, and none of the trips due to start later: hence `board.js`. A
-  running trip lists all its stops ahead to the terminus, not those behind; some
-  list each one twice. `time - delay` is the time of the timetable. A few trips
+  running trip lists its stops to the terminus, those behind the bus included (113
+  trips of 121 list them all, 120 start with one already served), with their past
+  times: "the first stop listed" is not the next stop. Some list each one twice. `time - delay` is the time of the timetable. A few trips
   call twice at a stop.
 - **Alerts**: `StlRealTimeAlerts.pb`, 33 alerts, no effect, no severity. Bus
   alerts name the route only; light rail ones name both lines and some stops.

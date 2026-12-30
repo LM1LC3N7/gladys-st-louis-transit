@@ -223,12 +223,19 @@ export function parseAlerts(feed, { language, now = Date.now() }) {
       for (const line of LINES) noticed.add(line.id);
     }
     if (affected.size === 0 && noticed.size === 0) continue;
-    const said = readAlert?.(title);
+    let said = readAlert?.(title, now);
+    let words = [alert.rawTitle, title].join(' ');
+    if (said === 'elevator') {
+      // Its description may still say that the trains are affected.
+      const description = pickText(alert.descriptionText, 'en');
+      said = readAlert(`${title}. ${description}`, now);
+      words = `${words} ${description}`;
+    }
     if (said === 'elevator') continue;
     const message = messageOf(alert, language);
     // A line is disrupted by words that may be about it: not by those naming
     // the other line only, nor by a station's alert that names no line at all.
-    const named = linesIn?.([alert.rawTitle, title].join(' ')) ?? [];
+    const named = linesIn?.(words) ?? [];
     const stopped = (id) =>
       said === 'stopped' &&
       (named.length === 0 || named.includes(id)) &&

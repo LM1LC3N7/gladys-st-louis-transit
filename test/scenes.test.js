@@ -6,7 +6,7 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createFakeGladys } from './helpers/fakeGladys.js';
 import { restoreFetch, stubFetch } from './helpers/stubFetch.js';
-import { alertsFeed, lineAlert } from './helpers/fixtures.js';
+import { alertsFeed, lineAlert, stopTimesPayload } from './helpers/fixtures.js';
 import { encodeFeed } from './helpers/gtfsRealtimeEncoder.js';
 import { normalizeConfig } from '../src/config.js';
 import { pollDevice } from '../src/devices/index.js';
@@ -16,10 +16,9 @@ import { clearReadings } from '../src/devices/readings.js';
 import {
   bikeStationEvents,
   clearSceneMemory,
-  departureCrossings,
   lineEvents,
+  publishSceneEvents,
   SCENE_TRIGGERS,
-  sceneEventsBetween,
 } from '../src/scenes/triggers.js';
 import { SCENE_ACTIONS } from '../src/scenes/actions.js';
 import { clearRealtimeCache } from '../src/api/realtime.js';
@@ -41,19 +40,6 @@ beforeEach(() => {
   clearRealtimeCache();
 });
 afterEach(() => restoreFetch());
-
-const bus = (tripId, minutes, route = '70') => ({ tripId, route, minutes });
-
-test('a bus is followed by its trip: every threshold it crosses fires once', () => {
-  assert.deepEqual(
-    departureCrossings([bus('A', 11)], [bus('A', 4)]).map((crossing) => crossing.threshold),
-    [5, 10],
-  );
-  // The next bus taking the place of the one that left is not a crossing.
-  assert.deepEqual(departureCrossings([bus('A', 1)], [bus('B', 9)]), []);
-  // A bus appearing on the board did not approach.
-  assert.deepEqual(departureCrossings([], [bus('A', 2)]), []);
-});
 
 test('line events: one per line whose status changed, unknown is a hole', () => {
   const lines = (statuses) =>
@@ -121,32 +107,33 @@ test('the departure trigger carries the stop device and the threshold as a strin
   clearRealtimeCache();
   await pollDevice(gladys, { external_id: 'transit-stop:4088' }, config);
 
-  assert.deepEqual(gladys.sceneEvents, [
-    {
+  assert.deepEqual(
+    gladys.sceneEvents,
+    ['live', 'all'].map((tracking) => ({
       key: SCENE_TRIGGERS.DEPARTURE_APPROACHING,
       data: {
         stop: 'transit-stop:4088',
         stop_name: 'St. Louis – Grand at Magnolia SB',
         route: '70',
         threshold: '5',
+        tracking,
         minutes: 4,
+        realtime: true,
+        timing: 'suivi en direct',
       },
-    },
-  ]);
+    })),
+  );
 });
 
-test('a route nobody names yet reads "?" in the event, as on the device', () => {
-  const board = (minutes) => ({ departures: [bus('A', minutes, '')], incomplete: null });
-  const blueprint = { type: 'transit-stop', key: 'transit-stop:4088' };
-  const [event] = sceneEventsBetween(
-    blueprint,
-    'transit-stop:4088',
-    'Stop',
-    board(6),
-    board(4),
-    'en',
-  );
-  assert.equal(event.data.route, '?');
+test('a route nobody names yet reads "?" in the event, as on the device', async () => {
+  const gladys = createFakeGladys();
+  const key = 'transit-stop:4088';
+  const blueprint = { type: 'transit-stop', key, deviceExternalId: () => key };
+  for (const minutes of [6, 4]) {
+    const departures = [{ tripId: 'A', route: '', minutes, realtime: true }];
+    await publishSceneEvents(gladys, blueprint, 'Stop', { departures }, 'en');
+  }
+  assert.equal(gladys.sceneEvents[0].data.route, '?');
 });
 
 test('scene action get_next_departures reads now and filters by route', async () => {
@@ -178,10 +165,43 @@ test('scene action get_next_departures reads now and filters by route', async ()
   assert.deepEqual(outputs, {
     route: '70',
     minutes: 6,
+    realtime: true,
+    timing: 'suivi en direct',
     following_minutes: null,
+    following_realtime: null,
     summary: '70 6 min',
     count: 1,
   });
+});
+
+test('r2 I1: scene action get_next_departures says which times are only scheduled', async () => {
+  const now = Date.now();
+  const tracked = (minutes) => ({
+    tripUpdate: {
+      trip: { tripId: 'A', routeId: '70' },
+      stopTimeUpdates: [
+        { stopId: '4088', departure: { time: Math.floor(now / 1000) + minutes * 60 } },
+      ],
+    },
+  });
+  const run = async (entities, timetable, language = 'fr') => {
+    clearRealtimeCache();
+    clearTransitousCache();
+    restoreFetch();
+    stubFetch({
+      [TRIP_UPDATES_PATH]: encodeFeed({ timestamp: Math.floor(now / 1000), entities }),
+      '/v5/stoptimes': stopTimesPayload(now, timetable),
+    });
+    const { realtime, timing, following_realtime } = await SCENE_ACTIONS.get_next_departures(
+      createFakeGladys(),
+      { fields: { stop: 'transit-stop:4088' }, config: { ...config, language } },
+    );
+    return [realtime, timing, following_realtime];
+  };
+  const planned = [{ minutes: 10, tripId: 'B' }];
+  assert.deepEqual(await run([tracked(20)], planned), [false, 'prévu, non suivi', true]);
+  assert.deepEqual(await run([tracked(5)], planned, 'en'), [true, 'tracked live', false]);
+  assert.deepEqual(await run([], []), [null, '', null]);
 });
 
 test('scene action: a route not found on a list that may miss it fails, never "0"', async () => {

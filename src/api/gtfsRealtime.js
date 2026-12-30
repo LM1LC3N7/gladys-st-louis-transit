@@ -333,9 +333,10 @@ function readTripProperties(reader) {
 /**
  * One TripUpdate: its trip, and the updates of the watched stops only, those of
  * its last stop marked `terminus` (the bus empties there, nobody boards it).
- * `nextScheduled` is the timetable time of the first stop it still lists: the
- * feed drops the stops behind the vehicle. The
- * trip descriptor may come after the stop time updates on the wire (protobuf
+ * `nextScheduled` is the timetable time of the first stop it lists. A feed that
+ * drops the stops behind the vehicle makes it the next stop; this one does not
+ * (113 trips of 121 listed all their stops on 2026-12-30): here it is mostly the
+ * start of the trip. The trip descriptor may come after the stop time updates on the wire (protobuf
  * does not order fields), so the matching updates are collected first and
  * paired with the trip at the end.
  */

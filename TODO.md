@@ -21,10 +21,19 @@
 - **Board = feed + timetable** (review r1, I1): the feed holds the trips under
   way only. A scheduled departure is one run (trip_id + day of service, a missing
   day matching any). It is left out when the feed predicts, skips or cancels that
-  run, or follows it past the stop (its next stop is planned later). For a trip_id
+  run, or follows it past the stop (the first stop it lists is planned later:
+  for a feed that drops the stops served, which this one mostly does not). For a trip_id
   the timetable does not have (sources a version apart): same route, same planned
   minute (`time - delay`). A prediction unknown on both sides stays beside the
   timetable: a doubt shows twice rather than hides a bus.
+- **"Departure approaching" waits for a tracked bus** (rule of the lot, review
+  r2, I1): a bus late to leave counts down to 0 as "~", goes away, and comes back
+  tracked. Same `tracking` field (`live` by default, `all`) and same variables
+  (`realtime`, `timing`) as gladys-gdansk-transit. A mark fires once per run
+  (trip_id + day of service) and kind of scene; a run that becomes tracked under a
+  mark fires it once if it was seen above it as "~". A run coming under another id
+  (undated, or a trip_id of another version) is known by its trip, else by its route
+  and planned minute. Kept in memory only: a restart forgets it.
 - **Terminus**: the last stop of a trip is no departure (the timetable does not
   list it either).
 - **Timetable down**: tracked buses and "incomplete list"; empty = error, not "no
@@ -39,8 +48,11 @@
   An alert naming a line is a notice; a disruption when a sentence of its title
   (of its description when the title says nothing) says that the service, the
   trains or a line do not run now. In doubt, a notice: another subject (works,
-  single-tracking), a date or an hour, a return. An elevator never disrupts; it is
-  a notice if the trains are said affected, else left out. A text naming one line
+  single-tracking), one train or the regular timetable only, a date or an hour, a
+  return. "Tonight" and "this evening" are now from 18:00 to 03:00 in St. Louis
+  (review r2, M1), later the rest of the day or with an hour. An elevator never disrupts; it is
+  a notice if the trains are said affected, in the title or the description, else
+  left out. A text naming one line
   gives the other a notice at most. Without a route: both lines when it speaks of
   the light rail, or a notice when it names one of its stations.
 - **Freshness**: the feed is rebuilt every 60 s: logged as late at 5 min, dead at

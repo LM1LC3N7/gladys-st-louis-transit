@@ -19,7 +19,7 @@ import {
 import { clearRealtimeCache, UNKNOWN_ROUTES_MESSAGE } from '../src/api/realtime.js';
 import { decodeAlerts } from '../src/api/gtfsRealtime.js';
 import { normalizeConfig } from '../src/config.js';
-import { NETWORK } from '../src/network.js';
+import { localHour, NETWORK } from '../src/network.js';
 import { alertsFeed, lineAlert, routeOf } from './helpers/fixtures.js';
 import { restoreFetch, stubFetch } from './helpers/stubFetch.js';
 
@@ -81,11 +81,8 @@ const written = (lineIds, title, description) => ({
   headerText: [{ text: title, language: 'en' }],
   descriptionText: description ? [{ text: description, language: 'en' }] : [],
 });
-const tidied = (alerts, language = 'en') =>
-  parseAlerts(NETWORK.realtime.tidyAlerts(decodeAlerts(alertsFeed(alerts))), {
-    language,
-    now: NOW_MS,
-  });
+const tidied = (alerts, language = 'en', now = NOW_MS) =>
+  parseAlerts(NETWORK.realtime.tidyAlerts(decodeAlerts(alertsFeed(alerts))), { language, now });
 
 test('an alert naming a line and some stops is a notice, on the lines it names', () => {
   for (const title of [
@@ -239,6 +236,146 @@ test('an elevator never disrupts a line; the trains it delays are a notice', () 
   }
 });
 
+test('r2 M1: "tonight" is now in the evening, and later the rest of the day', () => {
+  const at = (iso, title) => statuses(tidied([written(['red'], title)], 'en', Date.parse(iso))).red;
+  const { NOTICE, DISRUPTED } = LINE_STATUS;
+  for (const title of [
+    'Red Line is not operating tonight',
+    'No MetroLink service tonight',
+    'Red Line suspended this evening',
+    'No MetroLink service tonight between Grand and 8th Street',
+    'No MetroLink service tonight at 8th Street',
+    'Red Line suspended tonight until 10 PM',
+  ]) {
+    // St. Louis is at UTC-6 in winter, UTC-5 in summer.
+    for (const [iso, expected] of [
+      ['2026-12-30T23:59:00Z', NOTICE], // 17:59
+      ['2026-12-31T00:00:00Z', DISRUPTED], // 18:00
+      ['2026-12-31T08:59:00Z', DISRUPTED], // 2:59
+      ['2026-12-31T09:00:00Z', NOTICE], // 3:00
+      ['2026-07-01T22:59:00Z', NOTICE], // 17:59
+      ['2026-07-01T23:00:00Z', DISRUPTED], // 18:00
+    ]) {
+      assert.equal(at(iso, title), expected, `${title}, ${iso}`);
+    }
+  }
+  // An hour still to come, perhaps: a doubt.
+  for (const title of [
+    'Red Line suspended later tonight',
+    'Red Line suspended late this evening',
+    'Red Line suspended at 10 PM tonight',
+    'Red Line suspended tonight at 10',
+    'Red Line suspended tonight, 10pm to midnight',
+    'Red Line suspended tonight, 10pm on',
+    'Red Line suspended tonight past midnight',
+    'Red Line suspended tonight starting midnight',
+    'Red Line suspended tonight and tomorrow',
+  ]) {
+    assert.equal(at('2026-12-31T00:30:00Z', title), NOTICE, title);
+  }
+});
+
+test('the hour in St. Louis, daylight saving time included', () => {
+  const format = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Chicago',
+    hour: 'numeric',
+    hourCycle: 'h23',
+  });
+  // Every hour of the days around the changes, and one day in ten, ten years.
+  for (let day = Date.UTC(2026, 0, 1); day < Date.UTC(2036, 0, 1); day += 86_400_000) {
+    const month = new Date(day).getUTCMonth();
+    if (month !== 2 && month !== 10 && (day / 86_400_000) % 10 !== 0) continue;
+    for (let hour = 0; hour < 24; hour += 1) {
+      const now = day + hour * 3_600_000;
+      assert.equal(localHour(now), Number(format.format(now)), new Date(now).toISOString());
+    }
+  }
+});
+
+test('r2 M2: what stops now, whatever is said of the next update', () => {
+  for (const title of [
+    'MetroLink suspended, next update at 5 PM',
+    'MetroLink suspended. Next update Monday',
+    'Next update after 5 PM, Red Line suspended',
+    'Red Line service suspended starting now',
+    'Red Line service suspended beginning immediately',
+    'MetroLink Out of Service',
+    'Red Line is currently out of service',
+    'Red and Blue Lines out of service',
+    'MetroLink service is unavailable',
+    'Red Line train service unavailable',
+    'Service is unavailable until further notice',
+  ]) {
+    assert.equal(statuses(tidied([written(['red'], title)])).red, LINE_STATUS.DISRUPTED, title);
+  }
+  // Later, or something else.
+  for (const title of [
+    'Red Line suspended starting Monday',
+    'Red Line suspended next week',
+    'MetroLink ticket machines out of service',
+    'MetroLink customer service is unavailable',
+    'MetroLink bus service unavailable',
+    'Phone service is unavailable',
+    'MetroLink service unavailable on Sunday',
+  ]) {
+    assert.equal(statuses(tidied([written(['red'], title)])).red, LINE_STATUS.NOTICE, title);
+  }
+});
+
+test('r2 M3: one train, or the regular timetable, is not the service', () => {
+  for (const title of [
+    'Red Line train cancelled',
+    'Red Line to Lambert train cancelled',
+    'Cancellation of a Red Line train',
+    'Cancellation of a train',
+    'Two Red Line trains cancelled',
+    'Regular MetroLink service suspended; trains running every 30 minutes',
+    'Regular MetroLink service suspended',
+    'MetroLink service suspended; trains running every 30 minutes',
+    'Red Line suspended. The trains will run every 20 to 30 minutes.',
+  ]) {
+    assert.equal(statuses(tidied([written(['red'], title)])).red, LINE_STATUS.NOTICE, title);
+  }
+  for (const title of [
+    'Red Line train service suspended',
+    'Cancellation of Red Line train service',
+    'Red Line trains cancelled',
+    'No Red Line train',
+    'Red Line suspended until normal service resumes',
+    'Red Line suspended; shuttle buses running every 30 minutes',
+    'Red Line suspended; Blue Line trains running every 30 minutes',
+    'Red Line suspended after 2 trains collided',
+  ]) {
+    assert.equal(statuses(tidied([written(['red'], title)])).red, LINE_STATUS.DISRUPTED, title);
+  }
+});
+
+test('r2 M4: an elevator title does not hide the trains of the description', () => {
+  const { NORMAL, NOTICE, DISRUPTED } = LINE_STATUS;
+  for (const [title, description, expected] of [
+    ['Elevator Out of Service', 'Trains are not running to Lambert.', NOTICE],
+    ['Elevator Out of Service', 'Trains will not stop at Lambert.', NOTICE],
+    ['Elevator Out of Service', 'Repairs under way. Expect delays.', NOTICE],
+    ['Elevator Out of Service', 'The station is closed.', NOTICE],
+    ['Elevator Out of Service', 'The elevator is closed, Red Line trains are delayed.', NOTICE],
+    ['Elevator Out of Service', 'Trains are delayed by the elevator repair.', NOTICE],
+    ['Elevator Out of Service', 'No trains to Lambert.', DISRUPTED],
+    // The title says nothing: the description alone, the same way.
+    ['Out Of Service', 'Elevator out of service. Trains are not running to Lambert.', NOTICE],
+    // Only the elevator.
+    ['Elevator Out of Service', 'Union Station, westbound. Use the ramp.', NORMAL],
+    ['Elevator Out of Service', 'We apologize for the delay of the repair.', NORMAL],
+    ['Elevator Out of Service', undefined, NORMAL],
+  ]) {
+    const [red] = tidied([written(['red'], title, description)]).lines;
+    assert.equal(red.status, expected, `${title} ${description}`);
+    if (expected !== NORMAL) assert.ok(red.message.endsWith(description), red.message);
+  }
+  // The line the description names is the one disrupted.
+  const alert = written(['red', 'blue'], 'Elevator Out of Service', 'No Red Line trains.');
+  assert.deepEqual(statuses(tidied([alert])), { red: DISRUPTED, blue: NOTICE });
+});
+
 test('words naming one line only never disrupt the other', () => {
   const status = tidied([written(['red', 'blue'], 'Red Line service suspended')]);
   assert.deepEqual(statuses(status), { red: LINE_STATUS.DISRUPTED, blue: LINE_STATUS.NOTICE });
@@ -290,6 +427,12 @@ test('the words of an alert are read in bounded time', () => {
     'elevator service ',
     'will ',
     'a - ',
+    'trains is ',
+    'red line trains is ',
+    'regular metrolink ',
+    '1 red ',
+    'next update ',
+    'tonight at 1 ',
   ]) {
     const started = performance.now();
     tidied([written(['red'], piece.repeat(1500), piece.repeat(1500))]);

@@ -14,6 +14,7 @@ import {
   DEPARTURE_THRESHOLDS,
   LINE_EVENTS,
   SCENE_TRIGGERS,
+  TRACKING,
 } from '../src/scenes/triggers.js';
 import { LINES } from '../src/api/lines.js';
 import { NETWORK } from '../src/network.js';
@@ -375,6 +376,10 @@ test('the trigger options are the values the code sends', () => {
     optionsOf(SCENE_TRIGGERS.DEPARTURE_APPROACHING, 'threshold'),
     DEPARTURE_THRESHOLDS.map(String),
   );
+  assert.deepEqual(
+    optionsOf(SCENE_TRIGGERS.DEPARTURE_APPROACHING, 'tracking'),
+    Object.values(TRACKING),
+  );
   if (LINES.length > 0) {
     assert.deepEqual(
       optionsOf(SCENE_TRIGGERS.LINE_STATUS_CHANGED, 'event'),
@@ -390,6 +395,44 @@ test('the trigger options are the values the code sends', () => {
       optionsOf(SCENE_TRIGGERS.BIKE_STATION_CHANGED, 'event'),
       Object.values(BIKE_EVENTS),
     );
+  }
+});
+
+test('r2 I1: by default, a departure that is only scheduled starts no scene, and it is said', async () => {
+  const trigger = manifest.scene_triggers.find(
+    ({ key }) => key === SCENE_TRIGGERS.DEPARTURE_APPROACHING,
+  );
+  const tracking = trigger.fields.find(({ key }) => key === 'tracking');
+  assert.equal(tracking.default, TRACKING.LIVE);
+  // Left empty, it would match both values: two events for one bus.
+  assert.equal(tracking.required, true);
+  const typeOf = (entries, key) => entries.find((entry) => entry.key === key)?.type;
+  const action = manifest.scene_actions.find(({ key }) => key === 'get_next_departures');
+  for (const entries of [trigger.variables, action.outputs]) {
+    assert.equal(typeOf(entries, 'realtime'), 'boolean');
+    assert.equal(typeOf(entries, 'timing'), 'string');
+  }
+  assert.equal(typeOf(action.outputs, 'following_realtime'), 'boolean');
+  // A light rail station, timetable only, never starts it without the option.
+  const never = {
+    en: /light rail station (?:only has the timetable: it )?never starts/i,
+    fr: /station de métro léger (?:n’a que des horaires : elle )?ne lance jamais/i,
+  };
+  for (const [lang, said] of Object.entries(never)) {
+    assert.match(trigger.description[lang], said);
+    const option = tracking.options.find(({ value }) => value === TRACKING.ALL).label[lang];
+    assert.ok(tracking.description[lang].includes(option));
+    const doc = (await readFile(new URL(`../docs/${lang}.md`, import.meta.url), 'utf8')).replace(
+      /\s+/g,
+      ' ',
+    );
+    assert.match(doc, said);
+    for (const text of [
+      tracking.label[lang],
+      ...tracking.options.map(({ label }) => label[lang]),
+    ]) {
+      assert.ok(doc.includes(text), text);
+    }
   }
 });
 

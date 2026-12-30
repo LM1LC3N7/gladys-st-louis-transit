@@ -34,7 +34,7 @@ User documentation: [français](docs/fr.md) · [English](docs/en.md).
 | --------------------- | ------------------------------------------------------------------------------------------------------ |
 | Devices               | one per stop (minutes to wait, route, summary), one for the light rail (status + message of each line) |
 | Dashboard widgets     | departures board, light rail status                                                                    |
-| Scene triggers        | departure approaching (1–15 min), line disrupted / restored / notice                                   |
+| Scene triggers        | departure approaching (1–15 min, tracked live by default), line disrupted / restored / notice          |
 | Scene actions         | read the next departures of a stop, read the status of a line                                          |
 | Configuration buttons | find a stop by name                                                                                    |
 
@@ -60,6 +60,10 @@ Requires Gladys **5.3.0** or later.
   of the stop, marked "~", one departure per run (trip_id and day of service);
   a cancelled run never comes back as scheduled. Without the timetable the list
   is said incomplete, and an empty one is an error, not "no departure".
+- **Scenes**: "departure approaching" only counts the buses tracked live, unless
+  the scene asks for the scheduled departures too: a "~" knows no delay. A light
+  rail station, timetable only, never starts it without that option. A run starts a
+  scene once per number of minutes, first scheduled then tracked included.
 - **Light rail stations**: the feed has no light rail trip, so they show the
   timetable of [Transitous](https://transitous.org/sources/).
 - **Line status**: the GTFS-Realtime service alerts

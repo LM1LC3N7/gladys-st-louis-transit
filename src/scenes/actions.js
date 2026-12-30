@@ -19,6 +19,7 @@ import { recordReading } from '../devices/readings.js';
 import { ROUTES_MISSING } from '../api/board.js';
 import { normalizeRoute, shownRoute } from '../api/stops.js';
 import { NETWORK } from '../network.js';
+import { timingOf } from './triggers.js';
 
 /** Keys of the `scene_actions` declared in the manifest. Never rename one. */
 export const SCENE_ACTION_KEYS = {
@@ -56,7 +57,9 @@ const RAW_SCENE_ACTIONS = {
     return {
       route: next ? shownRoute(next) : '',
       minutes: next?.minutes ?? null,
+      ...timingOf(next, config.language),
       following_minutes: following?.minutes ?? null,
+      following_realtime: following?.realtime ?? null,
       summary: formatSummary(
         departures.slice(0, config.max_departures),
         config.language,

@@ -253,8 +253,8 @@
         "fr": "Passage imminent"
       },
       "description": {
-        "en": "A departure of a watched stop is now less than the chosen number of minutes away.",
-        "fr": "Un passage d'un arrêt surveillé a lieu désormais dans moins du nombre de minutes choisi."
+        "en": "A departure of a watched stop is now less than the chosen number of minutes away. By default, only vehicles tracked live count. A light rail station only has the timetable: it never starts a scene without the option that counts the scheduled departures.",
+        "fr": "Un passage d’un arrêt surveillé a lieu désormais dans moins du nombre de minutes choisi. Par défaut, seuls les véhicules suivis en direct comptent. Une station de métro léger n’a que des horaires : elle ne lance jamais de scène sans l’option qui compte les passages prévus."
       },
       "fields": [
         {
@@ -331,6 +331,36 @@
             "en": "1",
             "fr": "1"
           }
+        },
+        {
+          "key": "tracking",
+          "type": "select",
+          "label": {
+            "en": "Departures that count",
+            "fr": "Passages pris en compte"
+          },
+          "description": {
+            "en": "A scheduled time (“~”) does not show a delay: the bus may come much later. The light rail is never tracked: for its stations, choose “Also scheduled, not tracked”.",
+            "fr": "Une heure prévue (« ~ ») ne montre pas un retard : le bus peut passer bien plus tard. Le métro léger n’est jamais suivi : pour ses stations, choisissez « Aussi les passages prévus, non suivis »."
+          },
+          "required": true,
+          "default": "live",
+          "options": [
+            {
+              "value": "live",
+              "label": {
+                "en": "Tracked live only",
+                "fr": "Suivis en direct seulement"
+              }
+            },
+            {
+              "value": "all",
+              "label": {
+                "en": "Also scheduled, not tracked",
+                "fr": "Aussi les passages prévus, non suivis"
+              }
+            }
+          ]
         }
       ],
       "variables": [
@@ -356,6 +386,22 @@
           "label": {
             "en": "Minutes to wait",
             "fr": "Minutes d'attente"
+          }
+        },
+        {
+          "key": "realtime",
+          "type": "boolean",
+          "label": {
+            "en": "Tracked live (yes/no)",
+            "fr": "Suivi en direct (oui/non)"
+          }
+        },
+        {
+          "key": "timing",
+          "type": "string",
+          "label": {
+            "en": "Tracked or scheduled",
+            "fr": "Suivi ou prévu"
           }
         }
       ]
@@ -509,11 +555,35 @@
           }
         },
         {
+          "key": "realtime",
+          "type": "boolean",
+          "label": {
+            "en": "Tracked live (yes/no)",
+            "fr": "Suivi en direct (oui/non)"
+          }
+        },
+        {
+          "key": "timing",
+          "type": "string",
+          "label": {
+            "en": "Tracked or scheduled",
+            "fr": "Suivi ou prévu"
+          }
+        },
+        {
           "key": "following_minutes",
           "type": "number",
           "label": {
             "en": "Minutes to the following one",
             "fr": "Minutes jusqu'au suivant"
+          }
+        },
+        {
+          "key": "following_realtime",
+          "type": "boolean",
+          "label": {
+            "en": "Following one tracked live",
+            "fr": "Suivant suivi en direct"
           }
         },
         {

@@ -11,8 +11,10 @@
 //   - the feed gives its run (same trip_id, same day of service) at this stop:
 //     the prediction shows, or the stop is skipped;
 //   - the feed cancels the run: a cancelled trip never comes back as planned;
-//   - the feed follows the run and no longer lists this stop, although its next
-//     stop comes later in the timetable: the bus has gone by, early;
+//   - the feed follows the run without this stop, although the first stop it
+//     lists comes later in the timetable: the bus has gone by, early (for a feed
+//     that drops the stops already served; this one keeps most of them, with
+//     their past times, and the first rule applies);
 //   - the feed predicts, for a trip_id the timetable does not have, the same
 //     route planned at the same minute (the two sources a version apart).
 // The day of service counts: a trip_id is the same every day, and today's
@@ -68,7 +70,7 @@ export const ROUTES_MISSING = {
 const NO_FEED = { stopTimes: [], runs: [] };
 
 /** Two times of the same minute of a timetable. */
-const SAME_MINUTE_SECONDS = 60;
+export const SAME_MINUTE_SECONDS = 60;
 
 /**
  * The departures of the timetable that the feed does not give.
@@ -131,6 +133,8 @@ export function timetableDepartures(timetable, feed, tracked, stop, nowSeconds) 
       route,
       headsign,
       tripId,
+      date,
+      scheduled,
       time: scheduled,
       minutes,
       delaySeconds: 0,
@@ -151,7 +155,7 @@ export function timetableDepartures(timetable, feed, tracked, stop, nowSeconds) 
  *   `source`: 'schedule' for a stop the feed leaves out (the light rail);
  *   `now` dates the countdowns (wall clock), `mono` ages the caches
  * @returns {Promise<{ departures: { route: string, headsign: string, tripId?: string,
- *   time: number, minutes: number, delaySeconds?: number, realtime: boolean }[],
+ *   date?: string, scheduled: number, time: number, minutes: number, delaySeconds?: number, realtime: boolean }[],
  *   incomplete: { en: string, fr: string } | null }>} `incomplete` says why the
  *   list may miss departures
  */

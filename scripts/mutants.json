@@ -356,8 +356,8 @@
   {
     "name": "stop word \"halted\" not read",
     "file": "src/network.js",
-    "from": "halted|",
-    "to": ""
+    "from": "halted|closed",
+    "to": "closed"
   },
   {
     "name": "back word \"restored\" not read",
@@ -800,8 +800,8 @@
   {
     "name": "\"cancellation of single-tracking\" read as stopped",
     "file": "src/network.js",
-    "from": "(?:of|on|to|for)${FILLER} (?:service|trains?|trips|lines?|metrolink|light rail)\\\\b${NOT_THE_SERVICE}",
-    "to": "(?:of|on|to|for)${FILLER} (?:service|trains?|trips|lines?|metrolink|light rail)\\\\b"
+    "from": "(?! train\\\\b(?! service))${NOT_THE_SERVICE}",
+    "to": "(?! train\\\\b(?! service))"
   },
   {
     "name": "\"no service\" not read",
@@ -830,13 +830,13 @@
   {
     "name": "a pending return read as a return",
     "file": "src/network.js",
-    "from": "const now = sentence.replace(PENDING_RETURN, '');",
-    "to": "const now = sentence;"
+    "from": ".replace(NEXT_UPDATE, '').replace(PENDING_RETURN, '')",
+    "to": ".replace(NEXT_UPDATE, '')"
   },
   {
     "name": "a resumption read as a stop",
     "file": "src/network.js",
-    "from": "said.includes('stopped') && !said.includes('back')",
+    "from": "said.includes('stopped') && !said.includes('running')",
     "to": "said.includes('stopped')"
   },
   {
@@ -848,14 +848,14 @@
   {
     "name": "r1 I2: a stop for later read as now",
     "file": "src/network.js",
-    "from": "return said && !NOT_NOW.test(now) ? 'stopped' : 'other';",
-    "to": "return said ? 'stopped' : 'other';"
+    "from": "  if (NOT_NOW.test(text)) return true;\n",
+    "to": ""
   },
   {
     "name": "\"tonight\" not read as later",
     "file": "src/network.js",
-    "from": "will|tonight|tomorrow",
-    "to": "will|tomorrow"
+    "from": "/\\b(?:tonight|this evening)\\b/i;\n/** An",
+    "to": "/\\b(?:this evening)\\b/i;\n/** An"
   },
   {
     "name": "\"weekend\" not read as later",
@@ -890,7 +890,7 @@
   {
     "name": "an elevator stopping the trains left out",
     "file": "src/network.js",
-    "from": "return TRAINS_IN_TROUBLE.test(after) ? 'other' : 'elevator';",
+    "from": "return TRAINS_IN_TROUBLE.test(after) ? 'affected' : 'elevator';",
     "to": "return 'elevator';"
   },
   {
@@ -1209,6 +1209,402 @@
     "name": "a description asked again every time",
     "file": "src/api/transitous.js",
     "from": "if (description && age >= 0 && age < DESCRIPTION_MAX_MS) return description;",
+    "to": ""
+  },
+  {
+    "name": "r2 I1: a scheduled departure starts the scenes that wait for a live one",
+    "file": "src/scenes/triggers.js",
+    "from": ": [TRACKING.ALL];",
+    "to": ": [TRACKING.LIVE, TRACKING.ALL];"
+  },
+  {
+    "name": "r2 I1: a tracked departure does not answer the scenes that count both",
+    "file": "src/scenes/triggers.js",
+    "from": "? [TRACKING.LIVE, TRACKING.ALL]",
+    "to": "? [TRACKING.LIVE]"
+  },
+  {
+    "name": "r2 I1: the scheduled time of a run once tracked counts",
+    "file": "src/scenes/triggers.js",
+    "from": "    if (run.tracked && !departure.realtime) continue;\n",
+    "to": ""
+  },
+  {
+    "name": "r2 I1: a run is not known as tracked",
+    "file": "src/scenes/triggers.js",
+    "from": "    run.tracked ||= departure.realtime;\n",
+    "to": ""
+  },
+  {
+    "name": "r2 I1: a mark fires again when the estimate swings",
+    "file": "src/scenes/triggers.js",
+    "from": "        if (run.fired.has(mark)) continue;\n",
+    "to": ""
+  },
+  {
+    "name": "r2 I1: scheduled then tracked fires twice",
+    "file": "src/scenes/triggers.js",
+    "from": "const mark = `${tracking}:${threshold}`;",
+    "to": "const mark = `${tracking}:${threshold}:${departure.realtime}`;"
+  },
+  {
+    "name": "r2 I1: one mark for both kinds of scenes",
+    "file": "src/scenes/triggers.js",
+    "from": "const mark = `${tracking}:${threshold}`;",
+    "to": "const mark = `${threshold}`;"
+  },
+  {
+    "name": "r2 I1: a run that appears near fires",
+    "file": "src/scenes/triggers.js",
+    "from": "      if (!run.above.has(threshold)) continue;\n",
+    "to": ""
+  },
+  {
+    "name": "r2 I1: the day of service does not tell the runs",
+    "file": "src/scenes/triggers.js",
+    "from": "`${tripId}|${date ?? ''}`",
+    "to": "`${tripId}`"
+  },
+  {
+    "name": "r2 I1: a run renamed is another bus",
+    "file": "src/scenes/triggers.js",
+    "from": "renamedRun(runs, departure, listed) ?? {",
+    "to": "undefined ?? {"
+  },
+  {
+    "name": "r2 I1: a run tracked without its day is another bus",
+    "file": "src/scenes/triggers.js",
+    "from": "sameDay(run.date, departure.date)",
+    "to": "run.date === departure.date"
+  },
+  {
+    "name": "r2 I1: another day of service taken for the same run",
+    "file": "src/scenes/triggers.js",
+    "from": "(run.tripId === departure.tripId && sameDay(run.date, departure.date))",
+    "to": "run.tripId === departure.tripId"
+  },
+  {
+    "name": "r2 I1: a trip_id of another version is another bus",
+    "file": "src/scenes/triggers.js",
+    "from": "apart(run) < SAME_MINUTE_SECONDS",
+    "to": "false"
+  },
+  {
+    "name": "r2 I1: any bus of the route taken for the run",
+    "file": "src/scenes/triggers.js",
+    "from": "apart(run) < SAME_MINUTE_SECONDS",
+    "to": "true"
+  },
+  {
+    "name": "r2 I1: a bus still on the board taken for a renamed run",
+    "file": "src/scenes/triggers.js",
+    "from": "        !listed.has(run) &&\n",
+    "to": ""
+  },
+  {
+    "name": "r2 I1: two routes unnamed taken for one",
+    "file": "src/scenes/triggers.js",
+    "from": "(run.route !== '' && run.route === departure.route && apart",
+    "to": "(run.route === departure.route && apart"
+  },
+  {
+    "name": "r2 I1: another route taken for the run",
+    "file": "src/scenes/triggers.js",
+    "from": "run.route === departure.route && ",
+    "to": ""
+  },
+  {
+    "name": "r2 I1: not the closest of two renamed runs",
+    "file": "src/scenes/triggers.js",
+    "from": ".sort((a, b) => apart(a) - apart(b))[0]",
+    "to": "[0]"
+  },
+  {
+    "name": "r2 I1: a departure without a trip followed",
+    "file": "src/scenes/triggers.js",
+    "from": "departures.filter(({ tripId }) => tripId)",
+    "to": "departures"
+  },
+  {
+    "name": "r2 I1: the runs are never forgotten",
+    "file": "src/scenes/triggers.js",
+    "from": "now - run.seenAt > FORGET_RUN_MS",
+    "to": "false"
+  },
+  {
+    "name": "r2 I1: a run is forgotten while it is listed",
+    "file": "src/scenes/triggers.js",
+    "from": "    run.seenAt = now;\n",
+    "to": "    run.seenAt ??= now;\n"
+  },
+  {
+    "name": "r2 I1: an event refused by Gladys is lost",
+    "file": "src/scenes/triggers.js",
+    "from": "      undo?.();\n",
+    "to": ""
+  },
+  {
+    "name": "r2 I1: an outage compares across the hole",
+    "file": "src/scenes/triggers.js",
+    "from": "  for (const run of followedRuns.get(key)?.values() ?? []) run.above.clear();\n",
+    "to": ""
+  },
+  {
+    "name": "r2 I1: an outage forgets what was sent",
+    "file": "src/scenes/triggers.js",
+    "from": "?.values() ?? []) run.above.clear();",
+    "to": "?.values() ?? []) followedRuns.delete(key);"
+  },
+  {
+    "name": "r2 I1: the scene is told that a scheduled time is tracked",
+    "file": "src/scenes/triggers.js",
+    "from": "return { realtime: departure.realtime,",
+    "to": "return { realtime: true,"
+  },
+  {
+    "name": "r2 I1: the words of the scene do not tell tracked from scheduled",
+    "file": "src/scenes/triggers.js",
+    "from": "departure.realtime ? TIMING_LABELS.live : TIMING_LABELS.scheduled",
+    "to": "TIMING_LABELS.live"
+  },
+  {
+    "name": "r2 I1: the trigger does not say how the time is known",
+    "file": "src/scenes/triggers.js",
+    "from": "      ...timingOf(departure, language),\n",
+    "to": ""
+  },
+  {
+    "name": "r2 I1: a scheduled departure without its day",
+    "file": "src/api/board.js",
+    "from": "      date,\n      scheduled,\n",
+    "to": "      scheduled,\n"
+  },
+  {
+    "name": "r2 I1: a scheduled departure without its planned time",
+    "file": "src/api/board.js",
+    "from": "      date,\n      scheduled,\n",
+    "to": "      date,\n"
+  },
+  {
+    "name": "r2 I1: a tracked departure without its day",
+    "file": "src/api/realtime.js",
+    "from": "      date: stopTime.startDate,\n",
+    "to": ""
+  },
+  {
+    "name": "r2 I1: the action does not say how the time is known",
+    "file": "src/scenes/actions.js",
+    "from": "      ...timingOf(next, config.language),\n",
+    "to": ""
+  },
+  {
+    "name": "r2 I1: the action does not say it of the following one",
+    "file": "src/scenes/actions.js",
+    "from": "following?.realtime ?? null",
+    "to": "null"
+  },
+  {
+    "name": "r2 I1: the scenes count the scheduled departures by default",
+    "file": "gladys-assistant-integration.json",
+    "from": "\"default\": \"live\"",
+    "to": "\"default\": \"all\""
+  },
+  {
+    "name": "r2 M1: \"this evening\" read as now at any hour",
+    "file": "src/network.js",
+    "from": "(?:tonight|this evening)\\b/i;\n/** An",
+    "to": "(?:tonight)\\b/i;\n/** An"
+  },
+  {
+    "name": "r2 M1: \"tonight\" later all night",
+    "file": "src/network.js",
+    "from": "return !evening || PART_OF_TONIGHT.test(text);",
+    "to": "return true;"
+  },
+  {
+    "name": "r2 M1: \"tonight\" now all day",
+    "file": "src/network.js",
+    "from": "return !evening || PART_OF_TONIGHT",
+    "to": "return PART_OF_TONIGHT"
+  },
+  {
+    "name": "r2 M1: an hour of tonight read as now",
+    "file": "src/network.js",
+    "from": "return !evening || PART_OF_TONIGHT.test(text);",
+    "to": "return !evening;"
+  },
+  {
+    "name": "r2 M1: \"later tonight\" read as now",
+    "file": "src/network.js",
+    "from": "\\blater?(?: on)? (?:tonight|this evening)\\b|",
+    "to": ""
+  },
+  {
+    "name": "r2 M1: \"tonight at 10\" read as now",
+    "file": "src/network.js",
+    "from": "\\b(?:at|from|after|before|between) \\d{1,2}(?!\\w)|",
+    "to": ""
+  },
+  {
+    "name": "r2 M1: \"8th Street\" read as an hour",
+    "file": "src/network.js",
+    "from": "between) \\d{1,2}(?!\\w)",
+    "to": "between) \\d{1,2}"
+  },
+  {
+    "name": "r2 M1: \"10pm\" read as now",
+    "file": "src/network.js",
+    "from": "|\\d ?[ap]\\.?m\\b/i",
+    "to": "/i"
+  },
+  {
+    "name": "r2 M1: \"midnight\" read as now",
+    "file": "src/network.js",
+    "from": "|\\bmidnight\\b",
+    "to": ""
+  },
+  {
+    "name": "r2 M1: the evening starts at 17:00",
+    "file": "src/network.js",
+    "from": "EVENING_STARTS = 18",
+    "to": "EVENING_STARTS = 17"
+  },
+  {
+    "name": "r2 M1: the evening ends at midnight",
+    "file": "src/network.js",
+    "from": "EVENING_ENDS = 3",
+    "to": "EVENING_ENDS = 0"
+  },
+  {
+    "name": "r2 M1: the evening read in UTC-6 all year",
+    "file": "src/network.js",
+    "from": "(summer ? 5 : 6)",
+    "to": "6"
+  },
+  {
+    "name": "r2 M1: the summer time starts a week early",
+    "file": "src/network.js",
+    "from": "sunday(2, 2)",
+    "to": "sunday(2, 1)"
+  },
+  {
+    "name": "r2 M1: the summer time ends an hour late",
+    "file": "src/network.js",
+    "from": "sunday(10, 1), 7)",
+    "to": "sunday(10, 1), 8)"
+  },
+  {
+    "name": "r2 M1: the hour not given to the title",
+    "file": "src/api/lines.js",
+    "from": "readAlert?.(title, now)",
+    "to": "readAlert?.(title, 0)"
+  },
+  {
+    "name": "r2 M2: \"next update\" read as later",
+    "file": "src/network.js",
+    "from": ".replace(NEXT_UPDATE, '')",
+    "to": ""
+  },
+  {
+    "name": "r2 M2: \"starting now\" read as later",
+    "file": "src/network.js",
+    "from": "(?! (?:right )?now\\b| immediately\\b)",
+    "to": ""
+  },
+  {
+    "name": "r2 M2: \"starting immediately\" read as later",
+    "file": "src/network.js",
+    "from": "(?:right )?now\\b| immediately\\b)",
+    "to": "(?:right )?now\\b)"
+  },
+  {
+    "name": "r2 M2: \"out of service\" not read",
+    "file": "src/network.js",
+    "from": "* (?:out of service|unavailable)",
+    "to": "* (?:unavailable)"
+  },
+  {
+    "name": "r2 M2: \"unavailable\" not read",
+    "file": "src/network.js",
+    "from": "* (?:out of service|unavailable)",
+    "to": "* (?:out of service)"
+  },
+  {
+    "name": "r2 M2: any service unavailable read as the trains",
+    "file": "src/network.js",
+    "from": "'(?:^ *(?:the )?(?:service|train service)|",
+    "to": "'(?:(?:the )?(?:service|train service)|"
+  },
+  {
+    "name": "r2 M3: one train read as the service",
+    "file": "src/network.js",
+    "from": "const TRAINS = 'trains|train(?= (?:service|operations|traffic|lines?)\\\\b)';",
+    "to": "const TRAINS = 'trains?';"
+  },
+  {
+    "name": "r2 M3: one train after a place read as the service",
+    "file": "src/network.js",
+    "from": "|train(?! (?:service|operations|traffic|lines?)\\\\b))';",
+    "to": "|zzz)';"
+  },
+  {
+    "name": "r2 M3: the cancellation of one train read as the service",
+    "file": "src/network.js",
+    "from": "(?! train\\\\b(?! service))",
+    "to": ""
+  },
+  {
+    "name": "r2 M3: the regular timetable read as the service",
+    "file": "src/network.js",
+    "from": "\\b(?:regular|normal)(?: ",
+    "to": "\\b(?:zzz)(?: "
+  },
+  {
+    "name": "r2 M3: a few trains read as the service",
+    "file": "src/network.js",
+    "from": "one|two|three",
+    "to": "one|three"
+  },
+  {
+    "name": "r2 M3: trains said running not read",
+    "file": "src/network.js",
+    "from": " || RUNNING.test(now)",
+    "to": ""
+  },
+  {
+    "name": "r2 M4: the trains after the elevator not read",
+    "file": "src/network.js",
+    "from": "said.includes('stopped') || said.includes('affected')",
+    "to": "said.includes('stopped')"
+  },
+  {
+    "name": "r2 M4: the trains in trouble not read",
+    "file": "src/network.js",
+    "from": "said || TRAINS_IN_TROUBLE.test(now) ||",
+    "to": "said ||"
+  },
+  {
+    "name": "r2 M4: \"will not stop\" not read",
+    "file": "src/network.js",
+    "from": "(?:run|operat|stop|serv)\\w*",
+    "to": "(?:run|operat|serv)\\w*"
+  },
+  {
+    "name": "r2 M4: \"expect delays\" not read",
+    "file": "src/network.js",
+    "from": "TRAINS_IN_TROUBLE.test(now) || RIDERS_IN_TROUBLE.test(now)",
+    "to": "TRAINS_IN_TROUBLE.test(now)"
+  },
+  {
+    "name": "r2 M4: the description of an elevator not read",
+    "file": "src/api/lines.js",
+    "from": "      said = readAlert(`${title}. ${description}`, now);\n",
+    "to": ""
+  },
+  {
+    "name": "r2 M4: the line of the description not read",
+    "file": "src/api/lines.js",
+    "from": "      words = `${words} ${description}`;\n",
     "to": ""
   }
 ]

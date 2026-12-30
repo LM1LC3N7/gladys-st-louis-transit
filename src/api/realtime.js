@@ -575,6 +575,7 @@ const CANCELLED = new Set([
  * @param {{ id: string, routes: string[] }} stop
  * @param {number} nowSeconds POSIX time
  * @returns {{ route: string, headsign: string, tripId: string | undefined,
+ *   date: string | undefined,
  *   directionId: number | undefined, time: number, minutes: number,
  *   delaySeconds: number | undefined, scheduled: number, realtime: boolean }[]}
  */
@@ -652,6 +653,7 @@ export function boardFromFeed(feed, stop, nowSeconds) {
         ? tidyHeadsign(stopTime.headsign, route)
         : seen?.headsign || onlyHeadsign(route),
       tripId: stopTime.tripId,
+      date: stopTime.startDate,
       directionId: stopTime.directionId,
       time: event.time,
       minutes,

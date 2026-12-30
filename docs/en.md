@@ -65,7 +65,9 @@ from the list, the card says it under the departures.
   have already left their first stop. The others come from the **timetable** of
   the stop (grey, with a **~**), read from Transitous every half hour. A bus
   shows once: as soon as it is tracked, its prediction replaces the scheduled
-  time. A trip the agency cancels is taken off the list, and a bus ending its
+  time. A bus late to leave its first stop goes off the list 30 seconds after its
+  scheduled time, and comes back once it is on the road and tracked: the source
+  does not say in between that it is late. A trip the agency cancels is taken off the list, and a bus ending its
   trip at your stop is not shown: nobody boards it.
 - **If the timetable does not answer**, the tracked buses still show, with
   "(incomplete list)" in the summary. If no tracked bus is coming either, the
@@ -160,11 +162,14 @@ as well as the lines (single-tracking, a station closed, a shuttle bus). So:
 
 - an alert naming a line is a **notice** for that line, with its text;
 - it is a **disruption** only when its title (its description, when the title
-  says nothing) says plainly that the trains do not run now: "Red Line service
+  says nothing or is about an elevator) says plainly that the trains do not run now: "Red Line service
   suspended", "trains not running", "no service"…;
 - in doubt it stays a **notice**: something else is suspended (works,
-  single-tracking, fare checks), it is for tonight or for the weekend, or the
-  service is back;
+  single-tracking, fare checks), one train is cancelled, only the regular
+  timetable is suspended, it is for the weekend or at a given hour, or the service
+  is back;
+- "tonight" and "this evening" are read with the time in St. Louis: a notice
+  until 6 PM, a disruption from 6 PM to 3 AM ("not operating tonight");
 - when the text names one line only, the other gets a notice at most;
 - an alert about an **elevator or an escalator** is left out, unless it says
   that the trains are affected: then it is a notice;
@@ -178,8 +183,22 @@ as well as the lines (single-tracking, a station closed, a shuttle bus). So:
 
 **Triggers:**
 
-- **Departure approaching**: a departure, tracked or scheduled, gets under 1, 2,
-  3, 5, 10 or 15 minutes. Example: "when the 70 is 5 minutes away, turn the hall light on".
+- **Departure approaching**: a departure gets under 1, 2, 3, 5, 10 or 15 minutes.
+  Example: "when the 70 is 5 minutes away, turn the hall light on".
+  - **Departures that count**: "Tracked live only", the initial setting, starts
+    the scene for a tracked bus only. "Also scheduled, not tracked" counts the
+    times marked **~** too: the scene may then start for a bus that comes much
+    later. A bus already seen live only counts by its tracked time.
+  - **A light rail station never starts this scene with the initial setting**: it
+    only has the timetable. Choose "Also scheduled, not tracked" for it.
+  - A run starts the scene once for a given number of minutes, even when its time
+    swings, or when it is first scheduled, then tracked (restarting the
+    integration or changing its configuration forgets it).
+  - Close to the first stop of a route, a bus is often tracked only when it is
+    already under the number of minutes you chose: the scene then starts at that
+    moment, if the bus was on the list before, as scheduled, further away.
+  - The scene gets the stop, the route, the minutes, **Tracked live** (yes/no) and
+    **Tracked or scheduled** (in words).
 - **Line status changed**: a line is disrupted, gets back to normal, or
   receives a notice. Example: "if the Red Line is disrupted, send me a
   message".
@@ -187,7 +206,9 @@ as well as the lines (single-tracking, a station closed, a shuttle bus). So:
 **Actions:**
 
 - **Read the next departures**: e.g. a message every morning "Your 70 comes
-  in {{minutes}} minutes". The action fails, rather than answer "0 departure",
+  in {{minutes}} minutes ({{timing}})". It gives the first departure even when it
+  is only scheduled: **Tracked live** and **Tracked or scheduled** say so,
+  **Following one tracked live** says it for the one after. The action fails, rather than answer "0 departure",
   when the route asked for may be missing from an incomplete list.
 - **Read a line status**: returns the status, the message and `normal` (true
   or false).
@@ -206,6 +227,7 @@ as well as the lines (single-tracking, a station closed, a shuttle bus). So:
 | "…has not been updated for … min"                                          | The agency's feed has stopped: nothing to do, the devices come back with it.                           |
 | "(incomplete list)", "The timetable service (Transitous) is not answering" | Nothing to do: the tracked buses still show, and the timetable is asked again every 5 minutes.         |
 | A stop stays at 999                                                        | No departure in the next 16 hours, or a route filter matching no route of the stop.                    |
+| The "Departure approaching" scene does not start                           | The bus was not tracked live (**~**), or it is a light rail station: see **Departures that count**.    |
 
 ## Privacy, data and licences
 
