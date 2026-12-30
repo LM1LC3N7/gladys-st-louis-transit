@@ -32,10 +32,10 @@ import {
 import {
   GtfsRealtimeDecodeError,
   decodeTripUpdates,
+  scheduledTime,
   STOP_SCHEDULE_RELATIONSHIP,
   TRIP_SCHEDULE_RELATIONSHIP,
 } from './gtfsRealtime.js';
-import { stopPlatformId } from '../config.js';
 import { readFloorMs } from '../devices/pollSchedule.js';
 import { NETWORK } from '../network.js';
 import { normalizeRoute, routeLabel, stopByCode } from './stops.js';
@@ -46,7 +46,13 @@ const logger = createLogger({ name: 'realtime' });
 
 // A prediction this far in the past is a vehicle that has left: the feed keeps
 // a stop time update for a short while after the vehicle served the stop.
-const DEPARTED_GRACE_SECONDS = 30;
+export const DEPARTED_GRACE_SECONDS = 30;
+
+/**
+ * How far ahead a board looks, in minutes: past it a wait cannot be told from
+ * the "no departure" sentinel (999, src/devices/stop.js).
+ */
+export const BOARD_MINUTES = 999;
 
 // A feed whose header is older than this is late: the logs say so once.
 export const STALE_FEED_SECONDS = 5 * 60;
@@ -115,8 +121,8 @@ export class DeadFeedError extends RealtimeApiError {
  * guess.
  */
 export const UNKNOWN_ROUTES_MESSAGE = {
-  en: `${NETWORK.operator} route numbers not known yet (new service): unknown until the timetable is read again, within an hour.`,
-  fr: `Numéros de ligne de ${NETWORK.operator} pas encore connus (nouveau service) : inconnu jusqu’à la relecture des horaires, d’ici une heure.`,
+  en: `${NETWORK.operator} route numbers not known yet (new service): unknown until the agency’s route list is read again (tried every hour).`,
+  fr: `Numéros de ligne de ${NETWORK.operator} pas encore connus (nouveau service) : inconnu jusqu’à la relecture de la liste des lignes de l’agence (essai toutes les heures).`,
 };
 
 export const MISSING_KEY_MESSAGE = {
@@ -543,6 +549,9 @@ export async function getTripUpdates(
   }
 }
 
+/** Whether two days of service may be the same: one not given matches any. */
+export const sameDay = (a, b) => !a || !b || a === b;
+
 /** A trip that does not run: CANCELED, or DELETED (as if never scheduled). */
 const CANCELLED = new Set([
   TRIP_SCHEDULE_RELATIONSHIP.CANCELED,
@@ -556,7 +565,8 @@ const CANCELLED = new Set([
  * A departure is a stop time update of the feed for one of the stop's
  * stop_ids, from a trip that is not cancelled (nor deleted, in any of its
  * updates), which the vehicle does not
- * skip, and which carries a time. The route comes from the trip's route_id
+ * skip, which is not the last of the trip (nobody boards there), and which
+ * carries a time. The route comes from the trip's route_id
  * (the stop table names it); a feed that omits it is completed from the trips
  * Transitous saw at the stop, which also give the direction when the feed
  * does not.
@@ -566,7 +576,7 @@ const CANCELLED = new Set([
  * @param {number} nowSeconds POSIX time
  * @returns {{ route: string, headsign: string, tripId: string | undefined,
  *   directionId: number | undefined, time: number, minutes: number,
- *   delaySeconds: number | undefined, realtime: boolean }[]}
+ *   delaySeconds: number | undefined, scheduled: number, realtime: boolean }[]}
  */
 export function departuresFromFeed(feed, stop, nowSeconds) {
   return boardFromFeed(feed, stop, nowSeconds).departures;
@@ -592,16 +602,25 @@ export function boardFromFeed(feed, stop, nowSeconds) {
   };
   // A trip cancelled in one update is cancelled in its twin too (Halifax, a
   // sister, sends some trips twice, the cancellation on one of them only).
-  const cancelled = new Set(feed.cancelledTripIds ?? []);
+  const cancelled = (feed.runs ?? []).filter((run) => run.cancelled);
   const departures = [];
   for (const stopTime of feed.stopTimes) {
     if (!ids.has(stopTime.stopId)) continue;
     if (CANCELLED.has(stopTime.tripScheduleRelationship)) continue;
-    if (stopTime.tripId && cancelled.has(stopTime.tripId)) continue;
+    if (
+      cancelled.some(
+        (run) => run.tripId === stopTime.tripId && sameDay(run.startDate, stopTime.startDate),
+      )
+    ) {
+      continue;
+    }
+    if (stopTime.terminus) continue;
     if (stopTime.scheduleRelationship === STOP_SCHEDULE_RELATIONSHIP.SKIPPED) continue;
     const event = stopTime.departure?.time ? stopTime.departure : stopTime.arrival;
     if (!event?.time) continue;
     if (event.time < nowSeconds - DEPARTED_GRACE_SECONDS) continue;
+    const minutes = Math.max(0, Math.floor((event.time - nowSeconds) / 60));
+    if (minutes >= BOARD_MINUTES) continue;
     const seen = trips?.get(stopTime.tripId);
     // A trip sent without its route_id: the table of the day knows the route
     // of every trip_id.
@@ -635,8 +654,9 @@ export function boardFromFeed(feed, stop, nowSeconds) {
       tripId: stopTime.tripId,
       directionId: stopTime.directionId,
       time: event.time,
-      minutes: Math.max(0, Math.floor((event.time - nowSeconds) / 60)),
+      minutes,
       delaySeconds: event.delay,
+      scheduled: scheduledTime(event),
       realtime: true,
     });
   }
@@ -678,49 +698,30 @@ export async function getStopFeed(config, stop, { now = Date.now() } = {}) {
 }
 
 /**
- * The upcoming departures of one watched stop (see `departuresFromFeed`).
+ * The feed holding the predictions of a stop, refused when it is frozen or
+ * cannot be dated.
  *
  * @param {ReturnType<import('../config.js').normalizeConfig>} config
  * @param {{ id: string, routes: string[] }} stop
- * @param {{ now?: number, mono?: number, stops?: { id: string }[] }} [options]
- *   `now` dates the countdowns (wall clock), `mono` ages the cache
+ * @param {{ now: number, mono: number, stops?: { id: string }[] }} options
+ *   `now` dates the feed (wall clock), `mono` ages the cache
  */
-export async function fetchDepartures(
-  config,
-  stop,
-  { now = Date.now(), mono = performance.now(), stops } = {},
-) {
-  const feed = NETWORK.realtime.stopFeed
-    ? await getStopFeed(config, stop, { now })
-    : await getTripUpdates(config, {
-        now,
-        mono,
-        stops: stops ?? [...config.watched.stops, ...polledStops, stop],
-      });
-  const nowSeconds = Math.floor(now / 1000);
-  if (!NETWORK.realtime.stopFeed) {
-    const age = nowSeconds - Number(feed.timestamp || NaN);
-    if (!(age >= -FUTURE_TOLERANCE_SECONDS)) throw new DeadFeedError(null);
-    if (age > DEAD_FEED_SECONDS) throw new DeadFeedError(Math.round(age / 60));
-    if (age > STALE_FEED_SECONDS && !staleFeedReported) {
-      staleFeedReported = true;
-      logger.warn(
-        `The ${NETWORK.operator} feed is ${Math.round(age / 60)} minutes old: ` +
-          'the predictions may be out of date.',
-      );
-    }
-  }
-  const { departures, unknownRoutes } = boardFromFeed(feed, stop, nowSeconds);
-  // A filtered stop left empty by departures whose route is unknown (the feed
-  // switched to the ids of a new service before its archive was read): not "no
-  // departure", unknown. Departures of a known route are published as they
-  // are, even when a few others are unknown.
-  if (stop.routes.length > 0 && departures.length === 0 && unknownRoutes > 0) {
-    throw new RealtimeApiError(
-      `Stop ${stopPlatformId(stop)}: ${unknownRoutes} departure(s) of unknown route`,
-      { userMessage: UNKNOWN_ROUTES_MESSAGE },
+export async function fetchFeed(config, stop, { now, mono, stops }) {
+  if (NETWORK.realtime.stopFeed) return getStopFeed(config, stop, { now });
+  const feed = await getTripUpdates(config, {
+    now,
+    mono,
+    stops: stops ?? [...config.watched.stops, ...polledStops, stop],
+  });
+  const age = Math.floor(now / 1000) - Number(feed.timestamp || NaN);
+  if (!(age >= -FUTURE_TOLERANCE_SECONDS)) throw new DeadFeedError(null);
+  if (age > DEAD_FEED_SECONDS) throw new DeadFeedError(Math.round(age / 60));
+  if (age > STALE_FEED_SECONDS && !staleFeedReported) {
+    staleFeedReported = true;
+    logger.warn(
+      `The ${NETWORK.operator} feed is ${Math.round(age / 60)} minutes old: ` +
+        'the predictions may be out of date.',
     );
   }
-  logger.debug(`Stop ${stopPlatformId(stop)}: ${departures.length} departure(s)`);
-  return departures;
+  return feed;
 }

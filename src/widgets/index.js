@@ -41,8 +41,8 @@ import {
   FEATURE as BIKE_FEATURE,
   formatStatus as formatBikeStatus,
 } from '../devices/bikeStation.js';
-import { LINE_STATUS } from '../api/lines.js';
-import { RealtimeApiError } from '../api/realtime.js';
+import { joinMessages, LINE_STATUS } from '../api/lines.js';
+import { shownRoute } from '../api/stops.js';
 import { NETWORK } from '../network.js';
 
 const logger = createLogger({ name: 'widgets' });
@@ -128,9 +128,10 @@ function formatMinutes(minutes) {
  * The card of a stop: the next departure as a tile, the board below.
  *
  * @param {string} name
- * @param {{ route: string, minutes: number, delaySeconds?: number }[]} departures
+ * @param {{ departures: { route: string, minutes: number, delaySeconds?: number }[],
+ *   incomplete: { en: string, fr: string } | null }} board
  */
-export function departuresContent(name, departures) {
+export function departuresContent(name, { departures, incomplete }) {
   const components = [heading(name)];
   const [next] = departures;
   if (!next) {
@@ -167,12 +168,16 @@ export function departuresContent(name, departures) {
           : SUCCESS,
     })),
   });
-  if (scheduled) {
+  // One caption fits next to the heading (the core drops a third text): what is
+  // missing matters more than what the "~" means.
+  if (incomplete) {
+    components.push({ type: 'text', variant: WIDGET_TEXT_VARIANTS.CAPTION, text: incomplete });
+  } else if (scheduled) {
     components.push({
       type: 'text',
       variant: WIDGET_TEXT_VARIANTS.CAPTION,
-      // An open feed needs no key: its scheduled times are the stops it
-      // leaves out (the TTC subway), which no key would change.
+      // An open feed needs no key: its scheduled times are the trips it does
+      // not track (yet), which no key would change.
       text:
         NETWORK.realtime && !NETWORK.realtime.keyless
           ? {
@@ -193,8 +198,8 @@ export function departuresContent(name, departures) {
 function routeLabel(departure, max) {
   const direction = departure.headsign ? ` → ${departure.headsign}` : '';
   return {
-    en: truncate(`Route ${departure.route}${direction}`, max),
-    fr: truncate(`Ligne ${departure.route}${direction}`, max),
+    en: truncate(`Route ${shownRoute(departure)}${direction}`, max),
+    fr: truncate(`Ligne ${shownRoute(departure)}${direction}`, max),
   };
 }
 
@@ -227,20 +232,27 @@ export function lineStatusContent(status) {
       color: LINE_COLORS[line.status],
     })),
   });
-  for (const line of status.lines) {
-    if (line.status === LINE_STATUS.NORMAL || !line.message) continue;
+  // The core keeps one body text per card, the first: both lines share it, and
+  // a message they have in common is written once.
+  const told = status.lines.filter((line) => line.status !== LINE_STATUS.NORMAL && line.message);
+  const byMessage = Map.groupBy(told, (line) => line.message);
+  const body = (language, colon) =>
+    joinMessages(
+      [...byMessage].map(
+        ([message, lines]) =>
+          `${lines.map((line) => line.name[language]).join(', ')}${colon} ${message}`,
+      ),
+      BODY_MAX,
+    );
+  if (told.length > 0) {
     components.push({
       type: 'text',
       variant: WIDGET_TEXT_VARIANTS.BODY,
       // The message is in the language of the configuration (a text feature
       // holds one string); the line name follows the viewer's.
-      text: {
-        en: truncate(`${line.name.en}: ${line.message}`, BODY_MAX),
-        fr: truncate(`${line.name.fr} : ${line.message}`, BODY_MAX),
-      },
+      text: { en: body('en', ':'), fr: body('fr', ' :') },
     });
-  }
-  if (status.lines.every((line) => line.status === LINE_STATUS.UNKNOWN)) {
+  } else if (status.lines.every((line) => line.status === LINE_STATUS.UNKNOWN)) {
     components.push({
       type: 'text',
       variant: WIDGET_TEXT_VARIANTS.CAPTION,
@@ -363,8 +375,8 @@ function latestReading(blueprint, config, widgetKey) {
 const RAW_WIDGETS = {
   async [WIDGET_KEYS.DEPARTURES](gladys, { settings, config }) {
     const blueprint = findSelectedBlueprint(gladys, settings.stop, config, STOP_TYPE);
-    const departures = await latestReading(blueprint, config, WIDGET_KEYS.DEPARTURES);
-    return departuresContent(deviceName(gladys, blueprint, config), departures);
+    const board = await latestReading(blueprint, config, WIDGET_KEYS.DEPARTURES);
+    return departuresContent(deviceName(gladys, blueprint, config), board);
   },
 
   async [WIDGET_KEYS.LINE_STATUS](gladys, { config }) {
@@ -414,7 +426,7 @@ export const WIDGETS = Object.fromEntries(
         if (err instanceof DeviceSelectionError) {
           return messageContent(TTL_SECONDS[key], err.userMessage);
         }
-        if (err instanceof RealtimeApiError && err.userMessage) {
+        if (err.userMessage) {
           logger.warn(`Widget ${key} failed: ${err.message}`);
           return messageContent(TTL_SECONDS[key], err.userMessage);
         }

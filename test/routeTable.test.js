@@ -40,10 +40,11 @@ import { decodeAlerts } from '../src/api/gtfsRealtime.js';
 import {
   clearRealtimeCache,
   departuresFromFeed,
-  fetchDepartures,
   RealtimeApiError,
   UNKNOWN_ROUTES_MESSAGE,
 } from '../src/api/realtime.js';
+import { fetchBoard } from '../src/api/board.js';
+import { clearTransitousCache } from '../src/api/transitous.js';
 import { normalizeConfig } from '../src/config.js';
 import { encodeFeed } from './helpers/gtfsRealtimeEncoder.js';
 import { zipEntries, ZipError } from '../src/api/gtfsZip.js';
@@ -60,7 +61,11 @@ const silentWarn = console.warn;
 let clock;
 let dir;
 
+/** The departures of a board. */
+const fetchDepartures = async (...args) => (await fetchBoard(...args)).departures;
+
 beforeEach(async () => {
+  clearTransitousCache();
   await resetRouteTable();
   clearPauses();
   clock = { mono: 1_000_000, wall: Date.UTC(2026, 11, 9, 12) };

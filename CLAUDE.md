@@ -13,7 +13,7 @@ devices: one per watched stop, one for the status of the two lines.
 
 Unofficial. Data: the static GTFS (shipped as a stop table in `gtfs/`, its
 routes read again once a day), the GTFS-Realtime TripUpdates and service alerts
-(keyless, HTTPS), and Transitous (directions, light rail timetable). **No key
+(keyless, HTTPS), and Transitous (directions, timetables). **No key
 anywhere. No logo, no brand in any displayed name** (the terms forbid the
 trademarks "including any confusingly similar variants"): "St. Louis" is the
 city, "MetroLink"/"MetroBus" stay in the trademark notice only and are taken out
@@ -40,7 +40,8 @@ every failure a message that says what to do.
 (Montréal). Everything that names the network lives in `src/network.js`, its
 data in `gtfs/`, its texts in the manifest and the docs. Added here: the
 versions of an archive without `feed_info.txt` compared by their routes
-(`sameVersion`), lines matched by route label, alert words read on the title.
+(`sameVersion`), lines matched by route label, the alert words
+(`readAlertText`), the board completed with the timetable (`src/api/board.js`).
 
 ## Commands
 
@@ -75,7 +76,8 @@ src/api/routeTable.js         the route table of the day (archive checked daily,
 src/api/gtfsZip.js            bounded ZIP and CSV reading
 src/api/lines.js              line status from the service alerts (GTFS-RT or translated JSON)
 src/api/bikes.js              bike share GBFS client, per-cycle cache, station search
-src/api/transitous.js         Transitous: departures of a stop code, descriptions
+src/api/transitous.js         Transitous: the timetable of a stop code (cache), descriptions
+src/api/board.js              the board of a stop: feed + timetable, one departure per run
 src/status.js                 the connection status line: what the user must do next
 src/devices/index.js          device registry (typed + suggested + created) + manifest actions
 src/devices/suggestions.js    the stops and bike stations closest to the house
@@ -118,9 +120,14 @@ cards.
   route_ids ("20008R", "20010R", "20012R" for the Red Line): match by label.
 - **Real time**: `StlRealTimeTrips.pb`, rebuilt about every 60 s, header 10 to
   18 s old. Seen on the evening of 2026-12-23 (Chicago): 71 trips, all known,
-  `departure` only, past stops kept. On the morning of 2026-12-30: 110 trips, 8
+  `departure` only. On the morning of 2026-12-30: 110 trips, 8
   cancelled, every route known after the service change of the 28th. **No light
-  rail trip** either time.
+  rail trip** either time. Later that morning: 124 trips running, 15 cancelled
+  (no stop, no route_id, listed for the whole day), every one with a
+  `start_date`, and none of the trips due to start later: hence `board.js`. A
+  running trip lists all its stops ahead to the terminus, not those behind; some
+  list each one twice. `time - delay` is the time of the timetable. A few trips
+  call twice at a stop.
 - **Alerts**: `StlRealTimeAlerts.pb`, 33 alerts, no effect, no severity. Bus
   alerts name the route only; light rail ones name both lines and some stops.
   Elevators: title "Out Of Service", the elevator in the description.
@@ -130,8 +137,11 @@ cards.
   cross-checked against `gtfs-realtime-bindings` 2.2.0; the TripProperties
   read is new here. Re-run such a check if you touch the wire-format code.
 - **Transitous**: ids are `us-mo-Metro-stlouis_<stop_id>`; the light rail is
-  timetable only there too. Usage policy:
-  open-source non-commercial, User-Agent with a contact, stay light — keep
+  timetable only there too. Trip ids are
+  `<service day>_<HH:MM>_us-mo-Metro-stlouis_<trip_id>`: same trip_id and day
+  (after midnight too) as the feed. `radius=5&exactRadius=true` keeps the answer
+  to the stop asked, else `n` is shared with its neighbours. A trip is not listed
+  at its last stop; an unknown stop is a 404. Usage policy: open-source non-commercial, User-Agent with a contact, stay light — keep
   the caches.
 - **Politeness** (`src/api/http.js`): every request names the integration;
   a 429, a 5xx or no answer pauses that source (origin + path) for 1 minute

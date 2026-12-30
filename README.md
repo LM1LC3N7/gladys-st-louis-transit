@@ -5,7 +5,8 @@ brings the buses and the light rail of St. Louis (Missouri and the Illinois
 side) into your smart home, from the open data of the Bi-State Development
 Agency:
 
-- **next bus departures in real time** for every stop;
+- **next bus departures in real time** for every stop, completed with the
+  timetable for the buses that have not left yet;
 - **light rail timetable** at the stations (the real-time feed carries no
   train);
 - **status of the two light rail lines** (Red Line and Blue Line), from the
@@ -54,18 +55,23 @@ Requires Gladys **5.3.0** or later.
   departure", and a line `Unknown`, never `Normal`.
 - **Departures**: the GTFS-Realtime TripUpdates (`StlRealTimeTrips.pb`, open,
   no key, HTTPS), read once a minute for every watched stop at once. The feed
-  is rebuilt about every 60 s: that is the shortest interval.
+  is rebuilt about every 60 s: that is the shortest interval. It only holds the
+  trips already under way, so the board (`src/api/board.js`) adds the timetable
+  of the stop, marked "~", one departure per run (trip_id and day of service);
+  a cancelled run never comes back as scheduled. Without the timetable the list
+  is said incomplete, and an empty one is an error, not "no departure".
 - **Light rail stations**: the feed has no light rail trip, so they show the
   timetable of [Transitous](https://transitous.org/sources/).
 - **Line status**: the GTFS-Realtime service alerts
   (`StlRealTimeAlerts.pb`) every 2 minutes. They carry neither effect nor
-  severity: an alert naming a line is a notice, a disruption when its title
-  says the service is stopped; elevator alerts are left out. A header older
+  severity: an alert naming a line is a notice, a disruption only when its
+  words say plainly that the trains do not run now; in doubt, a notice. Elevator
+  alerts are left out. A header older
   than 10 minutes makes every line `Unknown`, with the cause as its message (a
   failed read from the third in a row).
 - **Stopped feed**: a TripUpdates header over 10 minutes old, missing or in
   the future fails the read with a message (no stale board). A night without
-  any trip is "no departure", not an error.
+  any trip shows the timetable of the morning.
 - **Withdrawn feeds**: the rights are revocable. A 404, a 410, a web page or
   an error document in place of a feed (whatever its Content-Type), a redirect
   loop, or an open feed refused (401, 403) shows as unknown on the devices
@@ -73,7 +79,7 @@ Requires Gladys **5.3.0** or later.
   is then read again after 5 minutes, 10, 30, then every hour, until it comes
   back.
 - **Politeness**: a User-Agent naming the integration, one read of each feed
-  per interval whatever the number of stops, bodies bounded (8 MB), and a
+  per interval whatever the number of stops, one timetable per stop and half hour, bodies bounded (8 MB), and a
   pause per source after a 429, a 5xx or no answer (1 minute doubling up to
   6 hours, `Retry-After` kept), saved in `/data/pauses.json`.
 
@@ -121,9 +127,9 @@ for the architecture and the conventions.
   and redistribute" the data; no trademark of the agency; provided "as is" and
   "as available"; the agency keeps the title; the data may change or stop
   without notice.
-- Directions, stop descriptions and light rail timetable: [Transitous](https://transitous.org/sources/)
-  (free community service; the integration sends a User-Agent naming it and
-  caches every description for a day).
+- Directions, stop descriptions and timetables: [Transitous](https://transitous.org/sources/)
+  (free community service; the integration sends a User-Agent naming it, asks
+  about the stops it shows only, and keeps each timetable half an hour).
 - Code: Apache License 2.0. Parts of `src/devices/` are adapted from
   [prohand/gladys-transport-commun-lyonnais](https://github.com/prohand/gladys-transport-commun-lyonnais)
   (Apache-2.0), see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

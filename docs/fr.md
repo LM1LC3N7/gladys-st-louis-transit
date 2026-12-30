@@ -59,7 +59,9 @@ librement dans Gladys.
 Le widget **État du métro léger** s’ajoute de la même façon.
 
 Les passages suivis en temps réel sont en vert. Les horaires prévus portent
-un **~** et sont en gris : « ~12 min » veut dire « prévu dans 12 minutes ».
+un **~** et sont en gris : « ~12 min » veut dire « prévu dans
+12 minutes ». Quand il manque quelque chose à la liste, la carte le dit sous les
+passages.
 
 ## D’où viennent les passages
 
@@ -67,17 +69,30 @@ un **~** et sont en gris : « ~12 min » veut dire « prévu dans 12 minutes ».
   sans clé, en HTTPS), lues une fois par minute pour tous vos arrêts à la
   fois. L’agence les reconstruit environ toutes les minutes : une minute est
   aussi l’intervalle le plus court.
+- **Bus pas encore partis** : le flux temps réel ne contient que les bus qui ont
+  déjà quitté leur premier arrêt. Les autres viennent des **horaires** de l’arrêt
+  (en gris, avec un **~**), lus chez Transitous toutes les demi-heures. Un bus
+  n’apparaît qu’une fois : dès qu’il est suivi, sa prévision remplace l’heure
+  prévue. Un trajet annulé par l’agence est retiré de la liste, et un bus qui
+  termine son trajet à votre arrêt n’est pas affiché : personne n’y monte.
+- **Si les horaires ne répondent pas**, les bus suivis restent affichés, avec
+  « (liste incomplète) » dans le résumé. Si aucun bus suivi n’arrive non plus,
+  l’arrêt échoue avec un message, jamais un faux « aucun passage ».
 - **Métro léger** : le flux temps réel ne contient aucune rame (vérifié en
   décembre 2026). Une station desservie seulement par le métro léger affiche
-  l’**horaire prévu** (en gris, avec un **~**), fourni par Transitous.
-- **Directions et descriptions des arrêts** : Transitous, un service
-  communautaire gratuit, interrogé environ une fois par jour et par arrêt (un
-  redémarrage de l’intégration l’interroge à nouveau).
+  l’**horaire prévu** (en gris, avec un **~**), fourni par
+  Transitous. Si l’agence ajoute les rames à son flux, une nouvelle version de
+  l’intégration les lira.
+- **Directions et descriptions des arrêts** : les mêmes horaires. Transitous est
+  un service communautaire gratuit : il n’est interrogé que pour vos arrêts,
+  ceux qui sont proposés et ceux que vous cherchez.
 - **Numéros de ligne** : l’agence renumérote ses lignes en interne à chaque
   changement de service. L’intégration relit la liste des lignes une fois par
   jour (quelques octets quand rien n’a changé) pour qu’elles gardent leur
-  numéro (« 70 », « 12X »). Le jour d’un changement, un arrêt filtré sur une
-  ligne peut rester sans données jusqu’à une heure, jamais un faux « aucun
+  numéro (« 70 », « 12X »). Le jour d’un changement, une ligne peut
+  s’afficher « ? » et un arrêt filtré sur une ligne peut afficher 999 avec
+  « Pas de données pour l’instant », en général moins d’une heure (plus si
+  l’agence publie sa nouvelle liste en retard), jamais un faux « aucun
   passage ».
 - **État du métro léger** : les alertes de service de l’agence, lues toutes
   les 2 minutes.
@@ -104,9 +119,9 @@ alors les mises à jour de cette intégration.
 
 **Un flux arrêté.** Si le flux temps réel n’est plus mis à jour depuis plus de
 10 minutes, ou n’est pas daté, aucun passage n’est affiché et les arrêts
-échouent avec un message
-(999 après 3 lectures). La nuit, un flux sans aucun trajet est normal : les
-arrêts n’affichent aucun passage, sans erreur.
+échouent avec un message (999 après 3 lectures) : les horaires seuls ne diraient
+pas que les bus sont en retard ou annulés. La nuit, un flux sans aucun trajet est
+normal : les arrêts affichent les premiers passages du matin, en horaire prévu.
 
 ## Surveiller d’autres arrêts (travail, école…)
 
@@ -144,24 +159,33 @@ Les lignes de métro léger sont `Red Line` et `Blue Line`.
 
 **Arrêt :**
 
-- **Prochain passage**, **Passage 2**… : les minutes d’attente. 999 veut dire
-  qu’aucun passage n’arrive, ou qu’il n’y a pas de données pour l’instant.
-- **Ligne du prochain passage**… : la ligne (« 70 », « Red Line »).
-- **Prochains passages** : un résumé, par ex. `70 3 min · 10 11 min`.
+- **Prochain passage**, **Passage 2**… : les minutes d’attente, en temps
+  réel ou selon l’horaire (un nombre ne peut pas porter le « ~ » : le résumé le
+  porte). 999 veut dire qu’il n’y a aucun passage dans les 16 prochaines heures,
+  ou pas de données pour l’instant : le résumé dit lequel.
+- **Ligne du prochain passage**… : la ligne (« 70 », « Red Line »), « ? »
+  quand son numéro n’est pas encore connu.
+- **Prochains passages** : un résumé, par ex. `70 3 min · 10 ~11 min`, où
+  « ~ » marque une heure prévue.
 
 **Métro léger :** pour chaque ligne (rouge, bleue), un **état** (`Normal`,
 `Perturbé`, `Avis` ou `Inconnu`) et le **message** de l’alerte, en anglais. Les
 alertes de l’agence ne portent ni effet ni gravité, et nomment les stations
 autant que les lignes (voie unique, station fermée, bus de remplacement). Donc :
 
-- une alerte qui nomme une ligne est un **avis** pour cette ligne ;
-- c’est une **perturbation** quand son titre dit que le service est arrêté
-  (« suspended », « cancelled », « not running », « no Red Line service »…),
-  sauf s’il dit que le service a repris (« resumes », « restored ») ;
-- une alerte sur un **ascenseur ou un escalator** est écartée : les rames
-  circulent ;
-- une alerte qui ne nomme aucune ligne mais parle du métro léger compte pour
-  les deux ; celle qui ne nomme ni ligne ni métro léger est ignorée ;
+- une alerte qui nomme une ligne est un **avis** pour cette ligne, avec son
+  texte ;
+- c’est une **perturbation** seulement quand son titre (sa description, quand le
+  titre ne dit rien) dit clairement que les rames ne circulent pas en ce
+  moment : « Red Line service suspended », « trains not running », « no
+  service »… ;
+- dans le doute, elle reste un **avis** : autre chose est suspendu (travaux, voie
+  unique, contrôles), c’est pour ce soir ou ce week-end, ou le service a repris ;
+- quand le texte ne nomme qu’une ligne, l’autre reçoit au plus un avis ;
+- une alerte sur un **ascenseur ou un escalator** est écartée, sauf si elle dit
+  que les rames sont touchées : c’est alors un avis ;
+- une alerte qui ne nomme aucune ligne compte pour les deux quand elle parle du
+  métro léger ou nomme une de ses stations ; les autres sont ignorées ;
 - `Inconnu` : le flux des alertes a plus de 10 minutes (son message le dit),
   une alerte nomme une ligne que les horaires ne connaissent pas encore, ou le
   flux n’a pas été lu depuis un moment.
@@ -170,8 +194,8 @@ autant que les lignes (voie unique, station fermée, bus de remplacement). Donc 
 
 **Déclencheurs :**
 
-- **Passage imminent** : un passage arrive dans moins de 1, 2, 3, 5, 10 ou 15
-  minutes. Exemple : « quand le 70 est à 5 minutes, allumer l’entrée ».
+- **Passage imminent** : un passage, suivi ou prévu, arrive dans moins de 1, 2, 3,
+  5, 10 ou 15 minutes. Exemple : « quand le 70 est à 5 minutes, allumer l’entrée ».
 - **État d’une ligne modifié** : une ligne est perturbée, revient à la normale
   ou reçoit un avis. Exemple : « si la ligne rouge est perturbée, m’envoyer un
   message ».
@@ -179,29 +203,33 @@ autant que les lignes (voie unique, station fermée, bus de remplacement). Donc 
 **Actions :**
 
 - **Lire les prochains passages** : par ex. un message chaque matin « Votre 70
-  passe dans {{minutes}} minutes ».
+  passe dans {{minutes}} minutes ». L’action échoue, plutôt que de répondre
+  « 0 passage », quand la ligne demandée peut manquer à une liste incomplète.
 - **Lire l’état d’une ligne** : renvoie l’état, le message et
   `normal` (vrai ou faux).
 
 ## Dépannage
 
-| Message ou symptôme                                                    | Que faire                                                                                            |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| « indiquez l’adresse de votre maison »                                 | _Paramètres → Maisons_ : placez la maison sur la carte, puis enregistrez à nouveau la configuration. |
-| « Gladys n’a pas partagé la position de votre maison »                 | Réinstallez l’intégration en acceptant l’accès à la position, ou tapez des numéros d’arrêt.          |
-| Rien dans l’onglet Découverte                                          | Lisez le message de la page de configuration : il dit ce qui manque.                                 |
-| « L’arrêt … n’est pas dans la liste des arrêts St. Louis »             | Vérifiez le numéro. Un arrêt tout neuf arrive avec la version suivante de l’intégration.             |
-| « St. Louis a mal répondu ces derniers temps : prochain essai dans … » | Rien à faire : l’intégration réessaie seule à ce moment ; les appareils affichent 999 / `Inconnu`.   |
-| « Le flux de données ouvertes de St. Louis a disparu »                 | L’agence a retiré ou déplacé le flux : surveillez les mises à jour de cette intégration.             |
-| « Le serveur de données ouvertes de St. Louis refuse le flux »         | L’agence a restreint l’accès au flux : surveillez les mises à jour de cette intégration.             |
-| « Numéros de ligne … pas encore connus (nouveau service) »             | Un changement de service : rien à faire, c’est réglé d’ici une heure.                                |
-| « … n’est plus mis à jour depuis … min »                               | Le flux de l’agence est arrêté : rien à faire, les appareils reviennent avec lui.                    |
-| Un arrêt reste à 999                                                   | Aucun passage à venir (la nuit), ou un filtre de lignes qui ne correspond à aucune ligne de l’arrêt. |
+| Message ou symptôme                                                          | Que faire                                                                                                        |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| « indiquez l’adresse de votre maison »                                       | _Paramètres → Maisons_ : placez la maison sur la carte, puis enregistrez à nouveau la configuration.             |
+| « Gladys n’a pas partagé la position de votre maison »                       | Réinstallez l’intégration en acceptant l’accès à la position, ou tapez des numéros d’arrêt.                      |
+| Rien dans l’onglet Découverte                                                | Lisez le message de la page de configuration : il dit ce qui manque.                                             |
+| « L’arrêt … n’est pas dans la liste des arrêts St. Louis »                   | Vérifiez le numéro. Un arrêt tout neuf arrive avec la version suivante de l’intégration.                         |
+| « St. Louis a mal répondu ces derniers temps : prochain essai dans … »       | Rien à faire : l’intégration réessaie seule à ce moment ; les appareils affichent 999 / `Inconnu`.               |
+| « Le flux de données ouvertes de St. Louis a disparu »                       | L’agence a retiré ou déplacé le flux : surveillez les mises à jour de cette intégration.                         |
+| « Le serveur de données ouvertes de St. Louis refuse le flux »               | L’agence a restreint l’accès au flux : surveillez les mises à jour de cette intégration.                         |
+| « Numéros de ligne … pas encore connus (nouveau service) »                   | Un changement de service : rien à faire, c’est réglé en général en moins d’une heure.                            |
+| « … n’est plus mis à jour depuis … min »                                     | Le flux de l’agence est arrêté : rien à faire, les appareils reviennent avec lui.                                |
+| « (liste incomplète) », « Le service d’horaires (Transitous) ne répond pas » | Rien à faire : les bus suivis restent affichés, et les horaires sont redemandés toutes les 5 minutes.            |
+| Un arrêt reste à 999                                                         | Aucun passage dans les 16 prochaines heures, ou un filtre de lignes qui ne correspond à aucune ligne de l’arrêt. |
 
 ## Vie privée, données et licences
 
 - La position de la maison sert seulement à chercher les arrêts proches, dans
   la liste d’arrêts livrée avec l’intégration : elle n’est envoyée nulle part.
+- Transitous reçoit le numéro des arrêts sur lesquels il est interrogé (les
+  vôtres, ceux qui sont proposés et les résultats d’une recherche), rien d’autre.
 - Données : le GTFS statique (la liste des arrêts, mise à jour à chaque version,
   et la liste des lignes, relue une fois par jour), le temps réel et les alertes
   de service, publiés par la Bi-State Development Agency sur sa
@@ -212,7 +240,7 @@ autant que les lignes (voie unique, station fermée, bus de remplacement). Donc 
 - MetroLink et MetroBus sont ou peuvent être des marques de la Bi-State
   Development Agency ; cette intégration est non officielle, ni affiliée à
   l’agence, ni approuvée par elle.
-- Directions, descriptions des arrêts et horaires du métro léger :
+- Directions, descriptions des arrêts et horaires :
   [Transitous](https://transitous.org/sources/), un service communautaire
   gratuit.
 - Code de l’intégration : licence Apache 2.0.

@@ -23,8 +23,8 @@
         "fr": "Démarrer en 2 minutes"
       },
       "description": {
-        "en": "1. Check that your house has an address in Gladys (Settings → Houses). 2. Save this page. 3. Open the “Discover” tab of this integration and press “Add” on the stops near your home. That's it: you get the next departures right away. The real time of the buses and the status of the two light rail lines come with it, without any key.",
-        "fr": "1. Vérifiez que votre maison a une adresse dans Gladys (Paramètres → Maisons). 2. Enregistrez cette page. 3. Ouvrez l’onglet « Découverte » de cette intégration et cliquez sur « Ajouter » sur les arrêts près de chez vous. C’est tout : vous avez tout de suite les prochains passages. Le temps réel des bus et l’état des deux lignes de métro léger sont inclus, sans aucune clé."
+        "en": "1. Check that your house has an address in Gladys (Settings → Houses). 2. Save this page. 3. Open the “Discover” tab of this integration and press “Add” on the stops near your home. That's it: you get the next departures right away (“~” marks a scheduled time). The real time of the buses and the status of the two light rail lines come with it, without any key.",
+        "fr": "1. Vérifiez que votre maison a une adresse dans Gladys (Paramètres → Maisons). 2. Enregistrez cette page. 3. Ouvrez l’onglet « Découverte » de cette intégration et cliquez sur « Ajouter » sur les arrêts près de chez vous. C’est tout : vous avez tout de suite les prochains passages (« ~ » marque un horaire prévu). Le temps réel des bus et l’état des deux lignes de métro léger sont inclus, sans aucune clé."
       },
       "links": [
         {
@@ -137,8 +137,8 @@
         "fr": "Avancé"
       },
       "description": {
-        "en": "The defaults suit almost everyone. One read of the real-time feed serves every stop.",
-        "fr": "Les valeurs par défaut conviennent à presque tout le monde. Une seule lecture du flux temps réel sert tous les arrêts."
+        "en": "The defaults suit almost everyone. One read of the real-time feed serves every stop; the timetable of each stop is read every half hour.",
+        "fr": "Les valeurs par défaut conviennent à presque tout le monde. Une seule lecture du flux temps réel sert tous les arrêts ; les horaires de chaque arrêt sont lus toutes les demi-heures."
       }
     },
     {

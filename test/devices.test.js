@@ -29,7 +29,8 @@ import { clearSceneMemory } from '../src/scenes/triggers.js';
 import { clearRealtimeCache } from '../src/api/realtime.js';
 import { clearTransitousCache } from '../src/api/transitous.js';
 import { clearSuggestions } from '../src/devices/suggestions.js';
-import { NETWORK } from '../src/network.js';
+import { stopByCode } from '../src/api/stops.js';
+import { NETWORK, tidyName } from '../src/network.js';
 
 const TRIP_UPDATES = new URL(NETWORK.realtime.tripUpdatesUrl).pathname;
 const ALERTS = new URL(NETWORK.realtime.alertsUrl).pathname;
@@ -66,7 +67,9 @@ function routes(extra = {}) {
   return {
     [TRIP_UPDATES]: tripFeed(Math.floor(Date.now() / 1000)),
     [ALERTS]: alertsFeed([]),
-    '/v5/stoptimes': stopTimesPayload(Date.now(), [{ minutes: 5, ...larryUteck }]),
+    // Half a minute off the round number: two polls may straddle a second.
+    '/v5/stoptimes': (url) =>
+      stopTimesPayload(Date.now(), url.includes('_7852&') ? [{ minutes: 5.5, ...larryUteck }] : []),
     ...extra,
   };
 }
@@ -189,13 +192,17 @@ test('the ticks inside the refresh interval do not read the API again', async ()
   const gladys = createFakeGladys();
   await pollDevice(gladys, { external_id: 'transit-stop:4088' }, config);
   await pollDevice(gladys, { external_id: 'transit-stop:4088' }, config);
-  assert.equal(calls.length, 1);
+  const feedReads = () => calls.filter((call) => call.url.includes(TRIP_UPDATES)).length;
+  assert.equal(feedReads(), 1);
+  // Its timetable is asked for once, whatever happens next.
+  assert.equal(calls.length, 2);
 
   // A device just created is read right away, whole.
   clearRealtimeCache();
   const before = gladys.published.length;
   await refreshDeviceNow(gladys, { external_id: 'transit-stop:4088' }, config);
-  assert.equal(calls.length, 2);
+  assert.equal(feedReads(), 2);
+  assert.equal(calls.length, 3);
   assert.equal(gladys.published.length - before, 5);
 });
 
@@ -241,13 +248,13 @@ test('a bay of a terminal reads the real time, its filter on the route', async (
   const platform = normalizeConfig({ stops: '7852@95', watch_lines: false });
   const [blueprint] = buildBlueprints(gladys, platform);
   assert.equal(blueprint.pollIntervalMs(platform), 60_000);
-  const board = await blueprint.read(platform);
+  const { departures: board } = await blueprint.read(platform);
   // The 93 calls at the same platform: the filter keeps the 90 only.
   assert.deepEqual(
     board.map((departure) => [departure.route, departure.realtime]),
     [['95', true]],
   );
-  assert.ok(calls.every((call) => !call.url.includes('/v5/stoptimes')));
+  assert.equal(calls.timetable, 1);
 });
 
 test('a stop code missing from the stop table says so', async () => {
@@ -315,11 +322,11 @@ test('the real time needs no key, is read every minute, and cannot be turned off
   assert.equal(stop.poll_frequency, 60_000);
   const [blueprint] = buildBlueprints(gladys, off);
   assert.equal(blueprint.pollIntervalMs(off), 60_000);
-  const board = await blueprint.read(off);
+  const { departures: board } = await blueprint.read(off);
   assert.equal(board[0].route, '70');
   assert.equal(board[0].realtime, true);
-  // Transitous is not asked for the board.
-  assert.ok(calls.every((call) => !call.url.includes('/v5/stoptimes')));
+  // The timetable completes the board: that setting is for a keyed network.
+  assert.equal(calls.filter((call) => call.url.includes('/v5/stoptimes')).length, 1);
 });
 
 test('search_stops lists the codes with the directions of their routes', async () => {
@@ -344,4 +351,37 @@ test('search_stops still lists the stops when Transitous does not answer', async
     config,
   });
   assert.match(none.en, /No St. Louis stop matches/);
+});
+
+test('an incomplete list says so in the summary, an unnamed route reads "?"', async () => {
+  clearTransitousCache();
+  const now = Math.floor(Date.now() / 1000);
+  stubFetch({
+    [TRIP_UPDATES]: encodeFeed({
+      timestamp: now,
+      entities: [
+        {
+          tripUpdate: {
+            trip: { tripId: 'A', routeId: '99999' },
+            stopTimeUpdates: [{ stopId: '4088', departure: { time: now + 330 } }],
+          },
+        },
+      ],
+    }),
+    '/v5/stoptimes': { status: 503, body: '' },
+  });
+  const gladys = createFakeGladys();
+  await pollDevice(
+    gladys,
+    { external_id: 'transit-stop:4088' },
+    normalizeConfig({ stops: '4088', language: 'en' }),
+  );
+  const texts = gladys.published.map((state) => state.text).filter(Boolean);
+  assert.ok(texts.includes('? 5 min (incomplete list)'), texts.join('|'));
+  assert.ok(texts.includes('?'));
+});
+
+test('a stop named after the tracks keeps a readable name, without the brand', () => {
+  assert.equal(tidyName('BROADWAY @ METROLINK TRACKS WB'), 'Broadway at Light Rail Tracks WB');
+  assert.equal(stopByCode('13078').name, 'Broadway at Light Rail Tracks WB');
 });

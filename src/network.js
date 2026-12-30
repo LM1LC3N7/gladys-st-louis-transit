@@ -55,6 +55,8 @@ const MAX_NAME = 120;
 export function tidyName(text) {
   let value = String(text ?? '')
     .slice(0, MAX_NAME)
+    // A place named after the rails, not after a station.
+    .replace(/\bmetrolink tracks\b/gi, 'LIGHT RAIL TRACKS')
     .replace(/\bmetro(?:link|bus)\b/gi, ' ')
     .replace(/#\s?(?=\d)/g, '')
     .replace(/@/g, ' at ')
@@ -116,28 +118,110 @@ export function flattenAlertText(text) {
     .trim();
 }
 
-/** The titles that say nothing alone ("Out Of Service"): the description does. */
+/**
+ * The titles that say nothing alone ("Out Of Service", "MetroLink Service
+ * Alert"): the description does.
+ */
 const GENERIC_TITLE =
-  /^(?:out of service|service (?:alert|notice|change|advisory)|stop closure|detour|reroute|notice|alert)[.!]?$/i;
+  /^(?:(?:metrolink|light|rail|trains?|red|blue|lines?|and|service|important|urgent|travel|rider|customer|system)[ :-]+)*(?:out of service|service|alerts?|notices?|changes?|advisory|updates?|announcement|information|disruption|interruption|stop closure|detour|reroute)[.!]?$/i;
 
-/**
- * The words of an alert that stops a line. The alerts of the feed carry no
- * effect nor severity (33 of 33 on 2026-12-24): only the title can say "no
- * service". "Out of service" is not one of them: it is what the agency writes
- * of an elevator.
- */
-const SERVICE_STOPPED =
-  /\b(?:suspend(?:ed|s)|suspension|cancel(?:l?ed|lations?)|not (?:running|operating)|not (?:run|operate)|shut ?down|halted|no (?:(?:metrolink|light|rail|train|red|blue|line|and|or) ){0,5}service)\b/i;
+// --- What an alert says -------------------------------------------------------
+//
+// The alerts of the feed carry no effect nor severity (33 of 33 on 2026-12-24
+// and 2026-12-30): only the words can say "no service". They are read sentence
+// by sentence, and "stopped" needs a sentence whose subject is the service, the
+// trains or a line, now. Anything less certain is a notice, which shows the
+// text of the agency: a wrong "Disrupted" starts scenes, a wrong "Normal"
+// leaves someone on a platform.
 
-/**
- * The words of a service back ("MetroLink Resumes Service to Lambert Airport
- * Terminal #1"). "Will resume", "expected to resume" are not: the line is
- * still stopped.
- */
+/** What the light rail runs, as the subject of a sentence. */
+const SUBJECT =
+  '(?<!\\b(?:elevators?|escalators?|shuttles?|bus|buses|metrobus|van) )' +
+  '\\b(?:metrolink|light rail|rail|trains?|trips|service|(?:red|blue) lines?|(?:red|blue) (?:and|or|&) (?:red|blue) lines?)\\b';
+/** The words allowed between the subject and what happens to it. */
+const FILLER =
+  '(?: (?:trains?|service|trips|operations|lines?|red|blue|and|or|&|metrolink|light|rail|is|are|has|have|been|was|now|currently|temporarily|all|a|the))*';
+/** A place between them: "between Grand and Union Station", nothing else. */
+const OTHER_SUBJECT =
+  '(?:construction|works?|tracking|single|enforcement|detours?|maintenance|projects?|events?|shuttles?|bus|buses|elevators?|escalators?|fares?|parking|closures?|schedules?|delays?|changes?)';
+const PLACE = `(?: (?:at|between|from|to|in|on|near|through|downtown|east|west)(?:(?! ${OTHER_SUBJECT}\\b)[^:]){0,80})?`;
+const NOT_THE_SERVICE =
+  '(?!(?: (?:service|schedule|trains?|lines?))* (?:changes?|delays?|disruptions?|impacts?|interruptions?|adjustments?|alerts?|single|construction|detours?|elevators?|stations?|fares?)\\b)';
+
+/** The sentences saying that the trains do not run. */
+const STOPPED = [
+  // "Red Line service at Grand suspended", "Trains no longer running".
+  `${SUBJECT}${FILLER}${PLACE}${FILLER} (?:suspended|suspension|cancell?ed|shut ?down|halted|closed|stopped|(?:not|no longer) (?:running|operating)(?! (?:on|at|to|as|their|normal)\\b)|(?:do|does|will) not (?:run|operate)(?! (?:on|at|to|as|their|normal)\\b))\\b`,
+  // "MetroLink suspends service", "Suspension of the Red Line".
+  `\\bsuspend(?:s|ed|ing)${FILLER} (?:service|trains?|lines?|metrolink|light rail)\\b${NOT_THE_SERVICE}`,
+  `\\b(?:suspension|cancell?ations?|shut ?down) (?:of|on|to|for)${FILLER} (?:service|trains?|trips|lines?|metrolink|light rail)\\b${NOT_THE_SERVICE}`,
+  // "No Red or Blue Line service", "No trains between…".
+  `\\bno${FILLER} (?:service|trains?|trips|lines?|metrolink|light rail)\\b${NOT_THE_SERVICE}`,
+].map((source) => new RegExp(source, 'i'));
+
+/** A return announced, not there yet: "until …", "will be restored at 5 PM". */
+const PENDING_RETURN =
+  /\b(?:(?:until|till|pending)\b.*|(?:will|expected|scheduled|should|may|can|to)\b[^,]{0,60}?\b(?:resum|restor|reopen|return|back)\w*.*)/i;
+
+/** The service is back ("MetroLink Resumes Service to Lambert Airport"). */
 const SERVICE_BACK =
-  /\b(?:resum(?:es|ed)|has resumed|restored|reopen(?:s|ed)|no longer|back to normal|lifted|has ended)\b/i;
+  /\b(?:resum(?:es|ed|ing)|restored|reopen(?:s|ed)|back to normal|lifted|ended|running normally|no longer (?!(?:running|operating)\b))/i;
+
+/** Something for later, or for some hours only: true, but not now. */
+const NOT_NOW =
+  /\b(?:will|tonight|tomorrow|weekend|weekday|upcoming|planned|next|starting|beginning|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|(?:january|february|march|april|may|june|july|august|september|october|november|december) \d|(?:after|from|before) \d{1,2}(?::\d\d)? ?(?:[ap]\.?m|$))/i;
 
 const ELEVATOR = /\b(?:elevator|escalator)s?\b/i;
+/** The trains named with a trouble of theirs: not a mere elevator alert. */
+const TRAINS_IN_TROUBLE =
+  /\b(?:trains?|red line|blue line|metrolink|light rail|service)\b[^:]{0,80}\b(?:delay\w*|single.?track\w*|suspend\w*|cancel\w*|bypass\w*|skip\w*|(?:not|no longer) (?:running|operating|stopping|serving)|clos(?:ed|ure))\b/i;
+/** The same, said the other way round: "Delays due to an elevator repair". */
+const TROUBLE_FIRST =
+  /\b(?:delay\w*|single.?track\w*|suspen\w*|cancel\w*|clos(?:ed|ure)|no (?:service|trains?)|shut ?down|halted)\b/i;
+
+/**
+ * What one sentence says of the trains.
+ * @param {string} sentence
+ * @returns {'stopped' | 'back' | 'elevator' | 'other'}
+ */
+function readSentence(sentence) {
+  const now = sentence.replace(PENDING_RETURN, '');
+  if (SERVICE_BACK.test(now)) return 'back';
+  const elevator = sentence.search(ELEVATOR);
+  const before = elevator === -1 ? sentence : sentence.slice(0, elevator);
+  if (elevator !== -1 && !TROUBLE_FIRST.test(before)) {
+    // The elevator is what the sentence is about. The trains named after it
+    // with a trouble of their own are worth a notice, never a disruption.
+    const after = sentence.slice(elevator).replace(/^\w+(?: service)?/, '');
+    return TRAINS_IN_TROUBLE.test(after) ? 'other' : 'elevator';
+  }
+  const said = STOPPED.some((pattern) => pattern.test(now));
+  return said && !NOT_NOW.test(now) ? 'stopped' : 'other';
+}
+
+/**
+ * What an alert says of the trains, from its title (or its description when
+ * the title says nothing).
+ * @param {string} text
+ * @returns {'stopped' | 'elevator' | 'other'} `stopped`: the service does not
+ *   run now; `elevator`: only a station's equipment is concerned
+ */
+export function readAlertText(text) {
+  const said = flattenAlertText(text)
+    .replace(/[‐-—]/g, '-')
+    .split(/[.!?;]+(?: |$)| - /)
+    .filter((sentence) => /\w/.test(sentence))
+    .map(readSentence);
+  if (said.includes('stopped') && !said.includes('back')) return 'stopped';
+  // The sentences after the elevator's give the station and the hours.
+  return said[0] === 'elevator' && !said.includes('stopped') ? 'elevator' : 'other';
+}
+
+/** The lines a text names: "Red Line", "Red and Blue Lines". */
+const LINE_WORDS = {
+  red: /\bred (?:line|(?:and|or|&) blue lines?)/i,
+  blue: /\bblue (?:line|(?:and|or|&) red lines?)/i,
+};
 
 /** The short names of the light rail in the GTFS, as riders read them. */
 const RAIL_LABELS = new Map([
@@ -198,30 +282,30 @@ export const NETWORK = {
     tripUpdatesUrl: `${FEEDS}/StlRealTimeTrips.pb`,
     alertsUrl: `${FEEDS}/StlRealTimeAlerts.pb`,
     /**
-     * Whether an alert says that the service is stopped. Every light rail alert
-     * names its routes AND some stops ("Union Station and Civic Center Stations
-     * Single-Track"): it is a notice for the line, unless its title says this.
-     * @param {string} title
+     * What an alert says of the trains ('stopped', 'elevator' or 'other').
+     * Every light rail alert names its routes AND some stops ("Union Station
+     * and Civic Center Stations Single-Track"): only the words tell.
      */
-    stopsService: (title) => SERVICE_STOPPED.test(title) && !SERVICE_BACK.test(title),
-    /**
-     * Whether an alert is about a station's equipment, not about the line.
-     * @param {string} title
-     */
-    isAccessibility: (title) => ELEVATOR.test(title),
+    readAlert: readAlertText,
     /**
      * Whether an alert that names no route is about the light rail.
      * @param {string} text
      */
     namesLines: (text) => /\b(?:metrolink|light rail|red line|blue line)\b/i.test(text),
     /**
+     * The ids of the lines a text names, none when it says "the light rail".
+     * @param {string} text
+     */
+    linesIn: (text) => Object.keys(LINE_WORDS).filter((id) => LINE_WORDS[id].test(text)),
+    /**
      * The request of one feed: nothing to add.
      * @param {string} url
      */
     authorize: (url) => ({ url, headers: {} }),
     /**
-     * A title that says nothing alone gives way to the description; every text
-     * is flattened to one line.
+     * A title that says nothing alone gives way to the description (`rawTitle`
+     * keeps it: "MetroLink Service Alert" names the light rail); every text is
+     * flattened to one line.
      * @param {{ timestamp: number, alerts: object[] }} feed
      */
     tidyAlerts: (feed) => ({
@@ -238,6 +322,7 @@ export const NETWORK = {
           ...alert,
           headerText: generic && descriptions.length > 0 ? descriptions : titles,
           descriptionText: descriptions,
+          rawTitle: titles.map((entry) => entry.text).join(' '),
         };
       }),
     }),

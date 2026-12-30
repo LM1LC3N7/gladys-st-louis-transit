@@ -53,24 +53,37 @@ device list of Gladys. You can rename them freely in Gladys.
 The **Light rail status** widget is added the same way.
 
 Departures tracked in real time are green. Scheduled times carry a **~** and
-are grey: "~12 min" means "scheduled in 12 minutes".
+are grey: "~12 min" means "scheduled in 12 minutes". When something is missing
+from the list, the card says it under the departures.
 
 ## Where the departures come from
 
 - **Buses**: the real-time predictions of the agency (GTFS-Realtime, open, no
   key, HTTPS), read once a minute for all your stops at once. The agency
   rebuilds them about every minute: one minute is also the shortest interval.
+- **Buses not on the road yet**: the real-time feed only holds the buses that
+  have already left their first stop. The others come from the **timetable** of
+  the stop (grey, with a **~**), read from Transitous every half hour. A bus
+  shows once: as soon as it is tracked, its prediction replaces the scheduled
+  time. A trip the agency cancels is taken off the list, and a bus ending its
+  trip at your stop is not shown: nobody boards it.
+- **If the timetable does not answer**, the tracked buses still show, with
+  "(incomplete list)" in the summary. If no tracked bus is coming either, the
+  stop fails with a message, never a wrong "no departure".
 - **Light rail**: the real-time feed carries no light rail train (checked in
   December 2026). A station served only by the light rail shows the
   **timetable** (grey, with a **~**), from Transitous. Should the agency add
   the trains to its feed, a new version of the integration will read them.
-- **Directions and stop descriptions**: Transitous, a free community service,
-  asked about once a day per stop (a restart of the integration asks again).
+- **Directions and stop descriptions**: the same timetable. Transitous is a free
+  community service: only your stops, the suggested ones and those you search
+  are asked about.
 - **Route numbers**: the agency numbers its routes anew at every service
   change. The integration reads the route list of the current timetable once
   a day (a few bytes when nothing changed) so the routes keep their numbers
-  ("70", "12X"). On the day of a change, a stop filtered on a route may show
-  `Unknown` for up to an hour, never a wrong "no departure".
+  ("70", "12X"). On the day of a change, a route may read
+  "?" and a stop filtered on a route may show 999 with "No data right now",
+  usually for less than an hour (longer if the agency publishes its new list
+  late), never a wrong "no departure".
 - **Light rail status**: the service alerts of the agency, read every 2
   minutes.
 
@@ -94,8 +107,9 @@ until it comes back.
 
 **A stopped feed.** If the real-time feed has not been updated for over 10
 minutes, or carries no date, no departure is shown and the stops fail with a
-message (999 after 3 reads). At night, a feed without any trip is normal: the
-stops show no departure, without an error.
+message (999 after 3 reads): the timetable alone would not say that the buses
+are late or cancelled. At night, a feed without any trip is normal: the stops
+show the first departures of the morning, as scheduled.
 
 ## Watching other stops (work, school…)
 
@@ -131,23 +145,31 @@ lines are `Red Line` and `Blue Line`.
 
 **Stop:**
 
-- **Next departure**, **Departure 2**…: the minutes to wait. 999 means no
-  departure is coming, or no data right now.
-- **Next departure route**…: the route ("70", "Red Line").
-- **Next departures**: a summary, e.g. `70 3 min · 10 11 min`.
+- **Next departure**, **Departure 2**…: the minutes to wait, tracked or
+  scheduled (a number cannot carry the "~": the summary does). 999 means no
+  departure in the next 16 hours, or no data right now: the summary tells which.
+- **Next departure route**…: the route ("70", "Red Line"), "?" when its number
+  is not known yet.
+- **Next departures**: a summary, e.g. `70 3 min · 10 ~11 min`, "~" marking a
+  scheduled time.
 
 **Light rail:** for each line (Red Line, Blue Line), a **status** (`Normal`,
 `Disrupted`, `Notice` or `Unknown`) and the **message** of the alert. The
 alerts of the agency carry neither effect nor severity, and name the stations
 as well as the lines (single-tracking, a station closed, a shuttle bus). So:
 
-- an alert naming a line is a **notice** for that line;
-- it is a **disruption** when its title says the service is stopped
-  ("suspended", "cancelled", "not running", "no Red Line service"…), unless
-  it says the service is back ("resumes", "restored");
-- an alert about an **elevator or an escalator** is left out: the trains run;
-- an alert naming no route but speaking of the light rail counts for both
-  lines; one naming neither a route nor the light rail is ignored;
+- an alert naming a line is a **notice** for that line, with its text;
+- it is a **disruption** only when its title (its description, when the title
+  says nothing) says plainly that the trains do not run now: "Red Line service
+  suspended", "trains not running", "no service"…;
+- in doubt it stays a **notice**: something else is suspended (works,
+  single-tracking, fare checks), it is for tonight or for the weekend, or the
+  service is back;
+- when the text names one line only, the other gets a notice at most;
+- an alert about an **elevator or an escalator** is left out, unless it says
+  that the trains are affected: then it is a notice;
+- an alert naming no route counts for both lines when it speaks of the light
+  rail or names one of its stations; the others are ignored;
 - `Unknown`: the alerts feed is more than 10 minutes old (its message says
   so), an alert names a route the current timetable does not know yet, or the
   feed has not been read for a while.
@@ -156,8 +178,8 @@ as well as the lines (single-tracking, a station closed, a shuttle bus). So:
 
 **Triggers:**
 
-- **Departure approaching**: a departure gets under 1, 2, 3, 5, 10 or 15
-  minutes. Example: "when the 70 is 5 minutes away, turn the hall light on".
+- **Departure approaching**: a departure, tracked or scheduled, gets under 1, 2,
+  3, 5, 10 or 15 minutes. Example: "when the 70 is 5 minutes away, turn the hall light on".
 - **Line status changed**: a line is disrupted, gets back to normal, or
   receives a notice. Example: "if the Red Line is disrupted, send me a
   message".
@@ -165,28 +187,32 @@ as well as the lines (single-tracking, a station closed, a shuttle bus). So:
 **Actions:**
 
 - **Read the next departures**: e.g. a message every morning "Your 70 comes
-  in {{minutes}} minutes".
+  in {{minutes}} minutes". The action fails, rather than answer "0 departure",
+  when the route asked for may be missing from an incomplete list.
 - **Read a line status**: returns the status, the message and `normal` (true
   or false).
 
 ## Troubleshooting
 
-| Message or symptom                                    | What to do                                                                                             |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| "set the address of your house"                       | _Settings → Houses_: place the house on the map, then save the configuration of the integration again. |
-| "Gladys did not share the location of your house"     | Reinstall the integration and accept the location access, or type stop numbers.                        |
-| Nothing in the Discover tab                           | Read the message of the configuration page: it says what is missing.                                   |
-| "Stop … is not in the St. Louis stop list"            | Check the number. A brand new stop comes with the next version of the integration.                     |
-| "St. Louis did not answer well lately: next try in …" | Nothing to do: the integration tries again by itself at that time; the devices show 999 / `Unknown`.   |
-| "The St. Louis open data feed is gone"                | The agency withdrew or moved the feed: watch the updates of this integration.                          |
-| "…route numbers not known yet (new service)"          | A service change: nothing to do, it clears within an hour.                                             |
-| "…has not been updated for … min"                     | The agency's feed has stopped: nothing to do, the devices come back with it.                           |
-| A stop stays at 999                                   | No departure coming (at night), or a route filter matching no route of the stop.                       |
+| Message or symptom                                                         | What to do                                                                                             |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| "set the address of your house"                                            | _Settings → Houses_: place the house on the map, then save the configuration of the integration again. |
+| "Gladys did not share the location of your house"                          | Reinstall the integration and accept the location access, or type stop numbers.                        |
+| Nothing in the Discover tab                                                | Read the message of the configuration page: it says what is missing.                                   |
+| "Stop … is not in the St. Louis stop list"                                 | Check the number. A brand new stop comes with the next version of the integration.                     |
+| "St. Louis did not answer well lately: next try in …"                      | Nothing to do: the integration tries again by itself at that time; the devices show 999 / `Unknown`.   |
+| "The St. Louis open data feed is gone"                                     | The agency withdrew or moved the feed: watch the updates of this integration.                          |
+| "…route numbers not known yet (new service)"                               | A service change: nothing to do, it usually clears within an hour.                                     |
+| "…has not been updated for … min"                                          | The agency's feed has stopped: nothing to do, the devices come back with it.                           |
+| "(incomplete list)", "The timetable service (Transitous) is not answering" | Nothing to do: the tracked buses still show, and the timetable is asked again every 5 minutes.         |
+| A stop stays at 999                                                        | No departure in the next 16 hours, or a route filter matching no route of the stop.                    |
 
 ## Privacy, data and licences
 
 - The house location is only used to look the nearby stops up, in the stop
   list shipped with the integration: it is sent nowhere.
+- Transitous receives the numbers of the stops it is asked about (yours, the
+  suggested ones and the results of a search), nothing else.
 - Data: the static GTFS (the stop list, updated with every version, and the
   route list read once a day), the real time and the service alerts,
   published by the Bi-State Development Agency on its
@@ -197,6 +223,6 @@ as well as the lines (single-tracking, a station closed, a shuttle bus). So:
 - MetroLink and MetroBus are or may be trademarks of the Bi-State
   Development Agency; this integration is unofficial, not affiliated with nor
   endorsed by the agency.
-- Directions, stop descriptions and the light rail timetable:
+- Directions, stop descriptions and timetables:
   [Transitous](https://transitous.org/sources/), a free community service.
 - Integration code: Apache 2.0 licence.

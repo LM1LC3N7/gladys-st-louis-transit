@@ -44,6 +44,8 @@ test('decodes the header timestamp and the stop times of the watched stops only'
       stopId: '52743',
       routeId: '24',
       tripId: 'T1',
+      startDate: '20261010',
+      terminus: false,
       headsign: undefined,
       directionId: 1,
       tripScheduleRelationship: TRIP_SCHEDULE_RELATIONSHIP.SCHEDULED,
@@ -116,7 +118,7 @@ test('an empty watch list still walks the feed', () => {
   assert.deepEqual(decodeTripUpdates(feed, []), {
     timestamp: NOW,
     stopTimes: [],
-    cancelledTripIds: [],
+    runs: [],
   });
 });
 
@@ -393,4 +395,28 @@ test('trip_properties: the trip_id of an empty descriptor, the headsign bounded'
   assert.equal(named.tripId, 'T2');
   assert.equal(named.routeId, '1');
   assert.equal(named.headsign, 'TO CIVIC CENTER');
+});
+
+test('every trip is told with its day, its state and the first stop it still lists', () => {
+  const feed = encodeFeed({
+    entities: [
+      {
+        tripUpdate: {
+          trip: { tripId: 'A', startDate: '20261010' },
+          stopTimeUpdates: [
+            { stopId: '1' },
+            { stopId: '2', departure: { time: NOW + 60, delay: -120 } },
+            { stopId: '3', departure: { time: NOW + 600 } },
+          ],
+        },
+      },
+      { tripUpdate: { trip: { tripId: 'B', scheduleRelationship: 3 } } },
+      { tripUpdate: { trip: { tripId: 'C', scheduleRelationship: 7 } } },
+    ],
+  });
+  assert.deepEqual(decodeTripUpdates(feed, []).runs, [
+    { tripId: 'A', startDate: '20261010', cancelled: false, nextScheduled: NOW + 180 },
+    { tripId: 'B', startDate: undefined, cancelled: true, nextScheduled: undefined },
+    { tripId: 'C', startDate: undefined, cancelled: true, nextScheduled: undefined },
+  ]);
 });

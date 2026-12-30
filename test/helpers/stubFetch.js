@@ -13,6 +13,9 @@
 //
 // The answer is a real `Response`: the integration reads its body as a
 // stream, bounded (src/api/http.js). Each stub starts with no source paused.
+//
+// Every board also asks for the timetable of its stop: a test that maps no
+// Transitous route gets an empty one, counted apart (`calls.timetable`).
 // -----------------------------------------------------------------------------
 
 import { clearPauses } from '../../src/api/http.js';
@@ -28,8 +31,13 @@ const realFetch = globalThis.fetch;
 export function stubFetch(routes) {
   clearPauses();
   const calls = [];
+  calls.timetable = 0;
   globalThis.fetch = async (url, options = {}) => {
     const href = String(url);
+    if (href.includes('/v5/stoptimes') && !('/v5/stoptimes' in routes)) {
+      calls.timetable += 1;
+      return new Response('{"stopTimes":[]}');
+    }
     calls.push({ url: href, headers: options.headers ?? {} });
     const match = Object.keys(routes).find((fragment) => href.includes(fragment));
     if (!match) {

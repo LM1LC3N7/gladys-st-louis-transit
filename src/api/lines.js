@@ -7,10 +7,12 @@
 // active alert names runs normally. An alert counts for a line when one of its
 // informed entities names one of the line's routes. The alerts of St. Louis
 // carry no effect and no severity, and name the stops as well as the routes:
-// they are read as notices, unless the title says that the service is stopped
-// (`NETWORK.realtime.stopsService`). An alert about an elevator or an
+// they are read as notices, unless their words say that the trains do not run
+// now (`NETWORK.realtime.readAlert`). In doubt, a notice: neither "disrupted"
+// nor "normal" is said without being sure. An alert about an elevator or an
 // escalator is left out: the trains run. An alert that names no route but
-// speaks of the light rail is an alert of both lines.
+// speaks of the light rail, or names one of its stations, is an alert of both
+// lines. An alert whose words name one line only never disrupts the other.
 //
 // The effect is still read, should the agency fill it one day: no service,
 // reduced service and significant delays are a disruption; a detour, a
@@ -39,7 +41,7 @@ import {
   GtfsRealtimeDecodeError,
 } from './gtfsRealtime.js';
 import { NETWORK } from '../network.js';
-import { normalizeRoute, routeLabel } from './stops.js';
+import { normalizeRoute, routeLabel, stopByCode } from './stops.js';
 import { noteRouteId } from './routeTable.js';
 
 // An alerts feed whose header is older than this says nothing about now.
@@ -124,12 +126,50 @@ export const MAX_MESSAGE = 500;
 /**
  * A message cut cleanly at a word within the limit, with an ellipsis.
  * @param {string} text
+ * @param {number} [max]
  */
-export function boundMessage(text) {
-  if (text.length <= MAX_MESSAGE) return text;
-  const cut = text.slice(0, MAX_MESSAGE - 1);
+export function boundMessage(text, max = MAX_MESSAGE) {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
   const space = cut.lastIndexOf(' ');
-  return `${(space > MAX_MESSAGE / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+/** What stands between two messages of one line. */
+const SEPARATOR = ' · ';
+
+/**
+ * The messages of a line as one text: each gets its share of the limit, so a
+ * long one does not hide the next.
+ * @param {string[]} messages
+ * @param {number} [max]
+ */
+export function joinMessages(messages, max = MAX_MESSAGE) {
+  // Shortest first: what a short one leaves goes to the longer ones.
+  let left = max - SEPARATOR.length * (messages.length - 1);
+  const shares = new Map();
+  [...messages]
+    .sort((a, b) => a.length - b.length)
+    .forEach((message, index) => {
+      const share = Math.floor(left / (messages.length - index));
+      shares.set(message, boundMessage(message, share));
+      left -= shares.get(message).length;
+    });
+  return boundMessage(messages.map((message) => shares.get(message)).join(SEPARATOR), max);
+}
+
+/**
+ * The title and the description of an alert as one text: the title alone often
+ * leaves out what matters ("Single-Track", when a line stops half way).
+ * @param {{ headerText?: object[], descriptionText?: object[] }} alert
+ * @param {string} language
+ */
+function messageOf(alert, language) {
+  const title = pickText(alert.headerText, language);
+  const description = pickText(alert.descriptionText, language);
+  if (!title || description.startsWith(title)) return description;
+  if (!description) return title;
+  return `${title}${/[.!?:]$/.test(title) ? ' ' : '. '}${description}`;
 }
 
 /**
@@ -158,7 +198,7 @@ export function parseAlerts(feed, { language, now = Date.now() }) {
     }
     return lineOfLabel.get(normalizeRoute(label));
   };
-  const { stopsService, isAccessibility, namesLines } = NETWORK.realtime;
+  const { readAlert, namesLines, linesIn } = NETWORK.realtime;
 
   for (const alert of feed?.alerts ?? []) {
     if (alert.effect === ALERT_EFFECT.ACCESSIBILITY_ISSUE) continue;
@@ -172,18 +212,33 @@ export function parseAlerts(feed, { language, now = Date.now() }) {
     // The words are read in English, the language of the feed, whatever the
     // language of the user.
     const title = pickText(alert.headerText, 'en') || pickText(alert.descriptionText, 'en');
-    // An alert that names no route: about both lines when it speaks of them.
-    if (entities.length === 0 && namesLines?.(title)) {
+    // An alert that names no route: about both lines when it speaks of them, or
+    // names one of their stations.
+    const text = [alert.rawTitle, title, pickText(alert.descriptionText, 'en')].join(' ');
+    const station = (alert.informedEntities ?? []).some(
+      (entity) => entity.stopId && stopByCode(entity.stopId)?.scheduleOnly,
+    );
+    const speaksOfLines = namesLines?.(text) === true;
+    if (entities.length === 0 && (speaksOfLines || station)) {
       for (const line of LINES) noticed.add(line.id);
     }
     if (affected.size === 0 && noticed.size === 0) continue;
-    const stopped = stopsService?.(title) === true;
-    if (!stopped && isAccessibility?.(title)) continue;
-    const message =
-      pickText(alert.headerText, language) || pickText(alert.descriptionText, language);
+    const said = readAlert?.(title);
+    if (said === 'elevator') continue;
+    const message = messageOf(alert, language);
+    // A line is disrupted by words that may be about it: not by those naming
+    // the other line only, nor by a station's alert that names no line at all.
+    const named = linesIn?.([alert.rawTitle, title].join(' ')) ?? [];
+    const stopped = (id) =>
+      said === 'stopped' &&
+      (named.length === 0 || named.includes(id)) &&
+      (entities.length > 0 || speaksOfLines);
     const touched = [
-      ...[...affected].map((id) => [id, stopped ? LINE_STATUS.DISRUPTED : classifyAlert(alert)]),
-      ...[...noticed].map((id) => [id, stopped ? LINE_STATUS.DISRUPTED : LINE_STATUS.NOTICE]),
+      ...[...affected].map((id) => [
+        id,
+        stopped(id) ? LINE_STATUS.DISRUPTED : classifyAlert(alert),
+      ]),
+      ...[...noticed].map((id) => [id, stopped(id) ? LINE_STATUS.DISRUPTED : LINE_STATUS.NOTICE]),
     ];
     for (const [id, status] of touched) {
       const line = lines.get(id);
@@ -207,11 +262,8 @@ export function parseAlerts(feed, { language, now = Date.now() }) {
     return {
       ...line,
       // The message shown is the one of the status retained.
-      message: boundMessage(
-        messages
-          .filter((entry) => entry.status === line.status)
-          .map((entry) => entry.text)
-          .join(' · '),
+      message: joinMessages(
+        messages.filter((entry) => entry.status === line.status).map((entry) => entry.text),
       ),
     };
   });

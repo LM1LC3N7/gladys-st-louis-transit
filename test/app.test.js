@@ -23,6 +23,7 @@ import { clearOutages, setOutageListener } from '../src/devices/outage.js';
 import { clearSceneMemory } from '../src/scenes/triggers.js';
 import { clearRealtimeCache } from '../src/api/realtime.js';
 import { clearSuggestions } from '../src/devices/suggestions.js';
+import { clearTransitousCache } from '../src/api/transitous.js';
 import { NETWORK } from '../src/network.js';
 
 const TRIPS = new URL(NETWORK.realtime.tripUpdatesUrl).pathname;
@@ -152,6 +153,7 @@ const pauses = () => {
 };
 
 beforeEach(() => {
+  clearTransitousCache();
   clearPollSchedule();
   clearStateCache();
   clearReadings();
@@ -313,7 +315,8 @@ test('a refresh tick finding the previous one still running reads nothing', asyn
   const realFetch = globalThis.fetch;
   let sent = 0;
   let answer;
-  globalThis.fetch = () => {
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('/v5/stoptimes')) return new Response('{"stopTimes":[]}');
     sent += 1;
     return new Promise((resolve) => {
       answer = resolve;

@@ -10,7 +10,6 @@ import {
   UNKNOWN_ROUTES_MESSAGE,
   clearRealtimeCache,
   departuresFromFeed,
-  fetchDepartures,
   getTripUpdates,
   realtimeErrorFor,
   RealtimeApiError,
@@ -24,6 +23,8 @@ import {
   feedMaxAgeMs,
   looksLikeDocument,
 } from '../src/api/realtime.js';
+import { fetchBoard } from '../src/api/board.js';
+import { clearTransitousCache } from '../src/api/transitous.js';
 import { clearPollSchedule, dueForRead, readFloorMs } from '../src/devices/pollSchedule.js';
 import { GtfsRealtimeDecodeError } from '../src/api/gtfsRealtime.js';
 import { routeLabel } from '../src/api/stops.js';
@@ -88,7 +89,13 @@ function feed() {
   });
 }
 
-beforeEach(() => clearRealtimeCache());
+/** The departures of a board. */
+const fetchDepartures = async (...args) => (await fetchBoard(...args)).departures;
+
+beforeEach(() => {
+  clearRealtimeCache();
+  clearTransitousCache();
+});
 afterEach(() => restoreFetch());
 
 test('departures are mapped from stop codes, named, sorted and filtered', async () => {

@@ -19,10 +19,12 @@ import {
   departureCrossings,
   lineEvents,
   SCENE_TRIGGERS,
+  sceneEventsBetween,
 } from '../src/scenes/triggers.js';
 import { SCENE_ACTIONS } from '../src/scenes/actions.js';
 import { clearRealtimeCache } from '../src/api/realtime.js';
 import { LINE_STATUS } from '../src/api/lines.js';
+import { clearTransitousCache } from '../src/api/transitous.js';
 import { NETWORK } from '../src/network.js';
 
 const TRIP_UPDATES_PATH = new URL(NETWORK.realtime.tripUpdatesUrl).pathname;
@@ -31,6 +33,7 @@ const ALERTS_PATH = new URL(NETWORK.realtime.alertsUrl).pathname;
 const config = normalizeConfig({ stops: '4088', language: 'fr' });
 
 beforeEach(() => {
+  clearTransitousCache();
   clearPollSchedule();
   clearStateCache();
   clearReadings();
@@ -132,6 +135,20 @@ test('the departure trigger carries the stop device and the threshold as a strin
   ]);
 });
 
+test('a route nobody names yet reads "?" in the event, as on the device', () => {
+  const board = (minutes) => ({ departures: [bus('A', minutes, '')], incomplete: null });
+  const blueprint = { type: 'transit-stop', key: 'transit-stop:4088' };
+  const [event] = sceneEventsBetween(
+    blueprint,
+    'transit-stop:4088',
+    'Stop',
+    board(6),
+    board(4),
+    'en',
+  );
+  assert.equal(event.data.route, '?');
+});
+
 test('scene action get_next_departures reads now and filters by route', async () => {
   const now = Math.floor(Date.now() / 1000);
   stubFetch({
@@ -140,7 +157,7 @@ test('scene action get_next_departures reads now and filters by route', async ()
       entities: [
         {
           tripUpdate: {
-            trip: { tripId: 'A', routeId: '7' },
+            trip: { tripId: 'A', routeId: '10' },
             stopTimeUpdates: [{ stopId: '4088', departure: { time: now + 90 } }],
           },
         },
@@ -165,6 +182,45 @@ test('scene action get_next_departures reads now and filters by route', async ()
     summary: '70 6 min',
     count: 1,
   });
+});
+
+test('scene action: a route not found on a list that may miss it fails, never "0"', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const board = (routeId) =>
+    encodeFeed({
+      timestamp: now,
+      entities: [
+        {
+          tripUpdate: {
+            trip: { tripId: 'A', routeId },
+            stopTimeUpdates: [{ stopId: '4088', departure: { time: now + 90 } }],
+          },
+        },
+      ],
+    });
+  const run = (route) => {
+    clearRealtimeCache();
+    clearTransitousCache();
+    return SCENE_ACTIONS.get_next_departures(createFakeGladys(), {
+      fields: { stop: 'transit-stop:4088', route },
+      config,
+    });
+  };
+  // Everything is known: the 70 has no departure.
+  stubFetch({ [TRIP_UPDATES_PATH]: board('10') });
+  assert.equal((await run('70')).count, 0);
+  // The only bus has no name yet: it may be the 70.
+  restoreFetch();
+  stubFetch({ [TRIP_UPDATES_PATH]: board('99999') });
+  await assert.rejects(run('70'), /route numbers are not known/);
+  const all = await run('');
+  assert.equal(all.route, '?');
+  assert.equal(all.summary, '? 1 min');
+  // The timetable is missing: the 70 may be on it.
+  restoreFetch();
+  stubFetch({ [TRIP_UPDATES_PATH]: board('10'), '/v5/stoptimes': { status: 503, body: '' } });
+  await assert.rejects(run('70'), /timetable \(Transitous\) is not answering/);
+  assert.equal((await run('10')).summary, '10 1 min (liste incomplète)');
 });
 
 test('the line trigger fires on the second poll, never on the first', async () => {

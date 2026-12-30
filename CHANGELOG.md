@@ -17,14 +17,20 @@ the notes of the version's GitHub Release.
 - Next departures of every bus stop of St. Louis (Missouri and the Illinois
   side), in real time, without any key or account; the timetable at the light
   rail stations.
+- The buses that have not left their terminus yet, which the real-time feed does
+  not hold, shown from the timetable with a "~": one line per bus, without the
+  cancelled trips nor those ending at the stop.
+- A list that may miss departures (timetable not answering, route numbers not
+  known yet) says so on the summary, the widget and the scene action; an empty
+  one is an error, never "no departure".
 - Status of the two light rail lines (Red Line, Blue Line) from the service
-  alerts: a notice, or a disruption when the title says the service is
-  stopped; elevator alerts are left out; `Unknown` when the feed is over 10
+  alerts: a notice, or a disruption when the words say plainly that the
+  trains do not run now (in doubt, a notice); elevator alerts are left out; `Unknown` when the feed is over 10
   minutes old.
 - Route numbers kept through the service changes: the route list of the agency
   is checked once a day.
 - A real-time feed not updated for over 10 minutes, or not dated, shows no
-  departure, with a message; a night without any trip stays "no departure".
+  departure, with a message; a night without any trip shows the timetable.
 - A feed withdrawn or refused shows as unknown on the devices, never as the
   last values, and the status line says so.
 - The closest stops suggested from the house location; stop search by name or

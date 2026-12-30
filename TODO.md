@@ -18,13 +18,31 @@
 - **Cover without a logo**, colours of its own: the terms allow no trademark.
 - **Lines** `red` and `blue`, matched by route label: the route_ids change at
   every service change. A route_id no table knows makes them `Unknown`.
+- **Board = feed + timetable** (review r1, I1): the feed holds the trips under
+  way only. A scheduled departure is one run (trip_id + day of service, a missing
+  day matching any). It is left out when the feed predicts, skips or cancels that
+  run, or follows it past the stop (its next stop is planned later). For a trip_id
+  the timetable does not have (sources a version apart): same route, same planned
+  minute (`time - delay`). A prediction unknown on both sides stays beside the
+  timetable: a doubt shows twice rather than hides a bus.
+- **Terminus**: the last stop of a trip is no departure (the timetable does not
+  list it either).
+- **Timetable down**: tracked buses and "incomplete list"; empty = error, not "no
+  departure". Feed down = error: the timetable alone is no traffic state.
+- **Timetable cache**: one request per stop and half hour (100 departures); 5 min
+  after a failure or when under 10 are left; kept 6 h at most while it still says
+  what comes next.
+- **999**: a board stops at 999 minutes, the value that means "no departure".
 - **Light rail = timetable only**: no train in the TripUpdates, nor real time at
   Transitous. The stations are chosen by short name (MLR, MLB).
-- **Alert words**: the alerts have no effect nor severity. An alert naming a line
-  is a notice; a disruption when its title (the description when the title says
-  nothing) says the service is stopped, unless it says it is back. Elevator
-  alerts are left out. An alert without a route counts for both lines when it
-  speaks of the light rail; one with neither is ignored.
+- **Alert words** (review r1, I2, I3, M3): the alerts have no effect nor severity.
+  An alert naming a line is a notice; a disruption when a sentence of its title
+  (of its description when the title says nothing) says that the service, the
+  trains or a line do not run now. In doubt, a notice: another subject (works,
+  single-tracking), a date or an hour, a return. An elevator never disrupts; it is
+  a notice if the trains are said affected, else left out. A text naming one line
+  gives the other a notice at most. Without a route: both lines when it speaks of
+  the light rail, or a notice when it names one of its stations.
 - **Freshness**: the feed is rebuilt every 60 s: logged as late at 5 min, dead at
   10 min (missing or future date too); alerts `Unknown` at 10 min.
 - **Minimum interval 60 s**: asking sooner reads the same file.
@@ -46,8 +64,12 @@
   otherwise the stops would fail every night after 10 min). Measure one night:
   `node scripts/feed-age.mjs 270 60 > feed-age.csv` (never left running).
 - A skipped stop and a stopped light rail line: none seen.
-- Read live twice (2026-12-24 evening, 2026-12-30 morning, two days after a
-  service change): every route known, 8 cancelled trips left out. No long run.
+- Read live three times (2026-12-24 evening, 2026-12-30 twice, two days after a
+  service change). The last one, 10:01 in Chicago: the boards of 7 stops over the
+  next 2 hours hold as many departures as the static GTFS (84), no trip twice. No
+  long run, and no trip seen at the hour when the two sources change version.
+- The alert words are tested on made-up titles: the one light rail alert seen is
+  a single-tracking.
 
 ## Next
 

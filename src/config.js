@@ -31,8 +31,7 @@ export const DEFAULT_CONFIG = {
   stops: '',
   watch_lines: true,
   bike_stations: '',
-  // Without a key, show the departures Transitous knows (the timetable, and
-  // the real time where Transitous has it) rather than nothing: the
+  // Without a key, show the timetable Transitous knows rather than nothing: the
   // integration works right after install.
   schedule_without_key: true,
 

@@ -1,18 +1,24 @@
 // -----------------------------------------------------------------------------
-// Transitous client: departures of a stop code, route labels, descriptions.
+// Transitous client: the timetable of a stop code, its cache, route labels,
+// descriptions.
 // -----------------------------------------------------------------------------
 
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   clearTransitousCache,
+  DESCRIPTION_MAX_MS,
   describeStop,
   formatRoutes,
   gtfsId,
   knownStop,
-  scheduledDepartures,
-  stopTimes,
+  serviceDate,
   tidyHeadsign,
+  timetableOf,
+  TIMETABLE_COUNT,
+  TIMETABLE_MAX_MS,
+  TIMETABLE_REFRESH_MS,
+  TIMETABLE_RETRY_MS,
   TransitousError,
 } from '../src/api/transitous.js';
 import { distanceMeters } from '../src/api/stops.js';
@@ -22,6 +28,10 @@ import { restoreFetch, stubFetch } from './helpers/stubFetch.js';
 
 const HOME = { lat: 38.6359, lon: -90.2605 };
 const NOW = Date.UTC(2026, 9, 11, 16, 0, 0);
+/** `count` departures, one every `every` minutes. */
+const every = (minutes, count) =>
+  Array.from({ length: count }, (_, index) => ({ minutes: (index + 1) * minutes }));
+const at = (ms) => ({ mono: 1_000_000 + ms, now: NOW + ms });
 
 beforeEach(() => clearTransitousCache());
 afterEach(() => restoreFetch());
@@ -30,59 +40,149 @@ test('Transitous ids give back the GTFS ids', () => {
   assert.equal(gtfsId('us-mo-Metro-stlouis_7852'), '7852');
   assert.equal(gtfsId('20261011_08:32_us-mo-Metro-stlouis_76051039'), '76051039');
   assert.equal(gtfsId(undefined), '');
+  // The day of service, also when the trip leaves after midnight.
+  assert.equal(serviceDate('20261230_24:22_us-mo-Metro-stlouis_1'), '20261230');
+  assert.equal(serviceDate('us-mo-Metro-stlouis_1'), undefined);
+  assert.equal(serviceDate(undefined), undefined);
 });
 
-test('a stop code is asked by its GTFS id, with a User-Agent', async () => {
-  const calls = stubFetch({ '/v5/stoptimes': stopTimesPayload(NOW, [{ minutes: 3 }]) });
-  await stopTimes('4088');
-  assert.match(calls[0].url, /stopId=us-mo-Metro-stlouis_4088&n=10/);
+test('a stop code is asked by its GTFS id, itself only, with a User-Agent', async () => {
+  const calls = stubFetch({ '/v5/stoptimes': { stopTimes: [] } });
+  await timetableOf('4088', at(0));
+  // Without the radius, Transitous fills its answer with the stops around.
+  assert.match(calls[0].url, /stopId=us-mo-Metro-stlouis_4088&n=100&radius=5&exactRadius=true$/);
   assert.match(calls[0].headers['User-Agent'], /^gladys-st-louis-transit\/.*github\.com/);
-  // A platform is asked for itself.
-  await stopTimes('7852');
-  assert.match(calls[1].url, /stopId=us-mo-Metro-stlouis_7852&n=10/);
-  await assert.rejects(stopTimes('00000'), TransitousError);
+  await timetableOf('7852', at(0));
+  assert.match(calls[1].url, /stopId=us-mo-Metro-stlouis_7852&/);
+  await assert.rejects(timetableOf('00000', at(0)), TransitousError);
+  assert.equal(calls.length, 2);
 });
 
-test('the departures: route labels from the table, other bays and termini dropped', async () => {
+test('the timetable: planned times, route labels, other bays and termini dropped', async () => {
   stubFetch({
     '/v5/stoptimes': stopTimesPayload(NOW, [
-      { minutes: 3 },
-      {
-        minutes: 7,
-        routeId: '10',
-        shortName: '10',
-        headsign: 'Downtown | Macewan',
-        delayMinutes: 2,
-      },
-      // Transitous may answer for a group of stops: the other side of the
-      // street is another sign.
-      { minutes: 8, stopId: '5833' },
       { minutes: 9, cancelled: true },
+      { minutes: 3 },
+      // The planned time, not the one Transitous predicts.
+      { minutes: 7, routeId: '10', shortName: '10', headsign: 'Downtown', delayMinutes: 2 },
+      { minutes: 8, stopId: '5833' },
       { minutes: 10, pickupType: 'NOT_ALLOWED' },
       // A route the table does not know: the short name, without its zeros.
-      {
-        minutes: 11,
-        routeId: 'new',
-        shortName: '0R5',
-        headsign: 'Mount Royal U',
-        realTime: true,
-      },
+      { minutes: 11, routeId: 'new', shortName: '0R5', headsign: 'Mount Royal U' },
+      // The light rail after a service change: named by its short name.
+      { minutes: 12, routeId: '29999R', shortName: 'MLR', headsign: 'Lambert' },
+      { minutes: 13, routeId: 'bare', shortName: '', headsign: 'Somewhere' },
     ]),
   });
-  const departures = await stopTimes('4088');
+  const { departures, failing } = await timetableOf('4088', at(0));
+  assert.equal(failing, false);
   assert.deepEqual(
-    departures.map(({ route, headsign, delaySeconds, realtime }) => [
+    departures.map(({ route, scheduled, cancelled }) => [
       route,
-      headsign,
-      delaySeconds,
-      realtime,
+      (scheduled - NOW / 1000) / 60,
+      cancelled,
     ]),
     [
-      ['70', 'Downtown', 0, false],
-      ['10', 'Downtown | Macewan', 120, false],
-      ['R5', 'Mount Royal U', 0, true],
+      ['70', 3, false],
+      ['10', 7, false],
+      ['70', 9, true],
+      ['R5', 11, false],
+      ['Red Line', 12, false],
+      ['', 13, false],
     ],
   );
+  assert.equal(departures[0].tripId, 'T1');
+  assert.equal(departures[0].date, '20261011');
+});
+
+test('an answer without a list, or for another stop, is an error, not an empty timetable', async () => {
+  for (const [body, why] of [
+    [{ error: 'no stop' }, /without a list/],
+    [{}, /without a list/],
+    [stopTimesPayload(NOW, [{ minutes: 3, stopId: '5833' }]), /another stop/],
+  ]) {
+    clearTransitousCache();
+    stubFetch({ '/v5/stoptimes': body });
+    await assert.rejects(timetableOf('4088', at(0)), (err) => {
+      assert.ok(err instanceof TransitousError);
+      assert.match(err.message, why);
+      assert.match(err.userMessage.en, /timetable service/);
+      assert.match(err.userMessage.fr, /horaires/);
+      return true;
+    });
+  }
+});
+
+test('a timetable is read every half hour, and served while it is read again', async () => {
+  const payload = stopTimesPayload(NOW, every(10, 60));
+  const calls = stubFetch({ '/v5/stoptimes': payload });
+  await timetableOf('4088', at(0));
+  await timetableOf('4088', at(TIMETABLE_REFRESH_MS - 1));
+  assert.equal(calls.length, 1);
+  // Due: the read goes on behind, the caller does not wait for it.
+  restoreFetch();
+  let answer;
+  let asked = 0;
+  globalThis.fetch = () => {
+    asked += 1;
+    return new Promise((resolve) => (answer = resolve));
+  };
+  const served = await timetableOf('4088', at(TIMETABLE_REFRESH_MS));
+  assert.equal(served.departures.length, 60);
+  // One read at a time.
+  await timetableOf('4088', at(TIMETABLE_REFRESH_MS * 3));
+  assert.equal(asked, 1);
+  answer(new Response(JSON.stringify(payload)));
+});
+
+test('a timetable running out is read again after 5 minutes, a complete one is not', async () => {
+  // Full (more follows), and 9 departures left after 91 minutes.
+  const full = stopTimesPayload(NOW, every(1, TIMETABLE_COUNT));
+  const late = { mono: 1_000_000 + TIMETABLE_RETRY_MS, now: NOW + 92 * 60_000 };
+  let calls = stubFetch({ '/v5/stoptimes': full });
+  await timetableOf('4088', at(0));
+  await timetableOf('4088', { ...late, mono: late.mono - 1 });
+  assert.equal(calls.length, 1);
+  await timetableOf('4088', { ...late, now: NOW + 80 * 60_000 });
+  assert.equal(calls.length, 1, 'enough left');
+  await timetableOf('4088', late);
+  assert.equal(calls.length, 2);
+  // Three departures and no more: nothing to gain by asking again.
+  clearTransitousCache();
+  calls = stubFetch({ '/v5/stoptimes': stopTimesPayload(NOW, every(60, 3)) });
+  await timetableOf('4088', at(0));
+  await timetableOf('4088', at(TIMETABLE_RETRY_MS));
+  assert.equal(calls.length, 1);
+});
+
+test('Transitous down: the last timetable serves while it says what comes next', async () => {
+  stubFetch({ '/v5/stoptimes': stopTimesPayload(NOW, every(10, 60)) });
+  await timetableOf('4088', at(0));
+  restoreFetch();
+  // An unreadable answer: a 503 would pause the source (src/api/http.js).
+  const calls = stubFetch({ '/v5/stoptimes': {} });
+  await timetableOf('4088', at(TIMETABLE_REFRESH_MS));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const stale = await timetableOf('4088', at(TIMETABLE_REFRESH_MS + 1000));
+  assert.equal(stale.departures.length, 60);
+  assert.equal(stale.failing, true);
+  // Asked again after 5 minutes, not sooner.
+  assert.equal(calls.length, 1);
+  await timetableOf('4088', at(TIMETABLE_REFRESH_MS + TIMETABLE_RETRY_MS));
+  assert.equal(calls.length, 2);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  // Past 6 hours, dropped, although it lists 10 hours.
+  await assert.rejects(timetableOf('4088', at(TIMETABLE_MAX_MS)), TransitousError);
+});
+
+test('a timetable that has run out is unknown; an empty one is a stop not served', async () => {
+  stubFetch({ '/v5/stoptimes': stopTimesPayload(NOW, [{ minutes: 2 }]) });
+  await timetableOf('4088', at(0));
+  await assert.rejects(timetableOf('4088', at(3 * 60_000)), /run out/);
+  clearTransitousCache();
+  stubFetch({ '/v5/stoptimes': { stopTimes: [] } });
+  await timetableOf('4088', at(0));
+  assert.deepEqual(await timetableOf('4088', at(3 * 60_000)), { departures: [], failing: false });
 });
 
 test('headsigns lose the route they repeat', () => {
@@ -100,30 +200,7 @@ test('headsigns lose the route they repeat', () => {
   assert.equal(tidyHeadsign('Downtown', '29'), 'Downtown');
 });
 
-test('scheduled departures have the shape of the real-time board', async () => {
-  stubFetch({
-    '/v5/stoptimes': stopTimesPayload(NOW, [
-      { minutes: -5 },
-      { minutes: 4, routeId: '10', shortName: '10', headsign: 'Downtown | Macewan' },
-      { minutes: 2 },
-    ]),
-  });
-  const board = await scheduledDepartures({ id: '4088', routes: [] }, { now: NOW });
-  assert.deepEqual(
-    board.map(({ route, minutes, realtime, headsign }) => [route, minutes, realtime, headsign]),
-    [
-      ['70', 2, false, 'Downtown'],
-      ['10', 4, false, 'Downtown | Macewan'],
-    ],
-  );
-  const filtered = await scheduledDepartures({ id: '4088', routes: ['10'] }, { now: NOW });
-  assert.deepEqual(
-    filtered.map((departure) => departure.route),
-    ['10'],
-  );
-});
-
-test('a stop description is cached for a day, and survives a failed refresh', async () => {
+test('a stop description comes from its timetable, and survives a failed refresh', async () => {
   const calls = stubFetch({
     '/v5/stoptimes': stopTimesPayload(NOW, [
       { minutes: 1, routeId: '10', shortName: '10', headsign: 'Downtown | Macewan' },
@@ -131,20 +208,24 @@ test('a stop description is cached for a day, and survives a failed refresh', as
       { minutes: 3 },
     ]),
   });
-  const description = await describeStop('4088', { mono: 1000 });
+  const description = await describeStop('4088', at(0));
   assert.equal(formatRoutes(description), '10 → Downtown | Macewan, 70 → Downtown');
   assert.equal(description.name, 'Grand at Magnolia SB');
   // The trips seen at the stop name the route of a bare real-time prediction.
   assert.deepEqual(description.trips.get('T0'), { route: '10', headsign: 'Downtown | Macewan' });
-  await describeStop('4088', { mono: 1000 + 3_600_000 });
+  // The board and the description share one read.
+  await timetableOf('4088', at(1000));
   assert.equal(calls.length, 1);
   assert.equal(knownStop('4088'), description);
 
   restoreFetch();
-  stubFetch({ '/v5/stoptimes': { status: 503, body: 'down' } });
-  const stale = await describeStop('4088', { mono: 1000 + 2 * 86_400_000 });
-  assert.equal(stale, description);
-  assert.equal(await describeStop('00000', { mono: 1000 }), null);
+  const down = stubFetch({ '/v5/stoptimes': { status: 503, body: 'down' } });
+  // Where the routes go is good for a day.
+  assert.equal(await describeStop('4088', at(DESCRIPTION_MAX_MS - 1)), description);
+  assert.equal(down.length, 0);
+  assert.equal(await describeStop('4088', at(DESCRIPTION_MAX_MS)), description);
+  assert.equal(down.length, 1);
+  assert.equal(await describeStop('00000', at(0)), null);
 });
 
 test('a route serving both directions lists both', async () => {
@@ -155,7 +236,7 @@ test('a route serving both directions lists both', async () => {
       { minutes: 3, headsign: 'West' },
     ]),
   });
-  assert.equal(formatRoutes(await describeStop('4088', { mono: 1000 })), '70 → West/East');
+  assert.equal(formatRoutes(await describeStop('4088', at(0))), '70 → West/East');
 });
 
 test('distances', () => {
@@ -194,16 +275,15 @@ test('a hostile headsign is cut and read in linear time', () => {
   assert.equal(tidyHeadsign(`x${' '.repeat(1000)}~ y`, '').length <= 200, true);
 });
 
-test('the stop description ages on the monotonic clock, never on the wall clock', async (t) => {
-  const calls = stubFetch({ '/v5/stoptimes': stopTimesPayload(NOW, [{ minutes: 1 }]) });
-  await describeStop('4088', { mono: 5_000_000 });
+test('the timetable ages on the monotonic clock, never on the wall clock', async () => {
+  const calls = stubFetch({ '/v5/stoptimes': stopTimesPayload(NOW, every(60, 90)) });
+  await timetableOf('4088', { mono: 5_000_000, now: NOW });
   // A wall clock jumping a day ahead ages nothing.
-  t.mock.method(Date, 'now', () => NOW + 86_400_000 * 3);
-  await describeStop('4088', { mono: 5_000_000 + 1000 });
+  await timetableOf('4088', { mono: 5_001_000, now: NOW + 86_400_000 });
   assert.equal(calls.length, 1);
   // A time before the recorded one is stale, never fresh.
-  await describeStop('4088', { mono: 4_000_000 });
+  await timetableOf('4088', { mono: 4_000_000, now: NOW });
   assert.equal(calls.length, 2);
-  await describeStop('4088', { mono: 4_000_000 + 2000 });
+  await timetableOf('4088', { mono: 4_002_000, now: NOW });
   assert.equal(calls.length, 2);
 });

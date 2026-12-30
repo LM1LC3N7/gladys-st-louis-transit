@@ -81,9 +81,18 @@ function tripProperties(properties) {
   ]);
 }
 
+/** Where the trips of the tests end: no watched stop. */
+const TERMINUS = { stopId: 'terminus' };
+
+/**
+ * A trip goes on after the stops a test lists, as in the real feed (which lists
+ * every stop ahead): nobody boards at the last one. `endsHere` leaves that out.
+ */
 function tripUpdate(update, { tripLast = false } = {}) {
   const trip = bytesField(1, tripDescriptor(update.trip ?? {}));
-  const stops = (update.stopTimeUpdates ?? []).flatMap((stu) => bytesField(2, stopTimeUpdate(stu)));
+  const listed = update.stopTimeUpdates ?? [];
+  const all = listed.length > 0 && !update.endsHere ? [...listed, TERMINUS] : listed;
+  const stops = all.flatMap((stu) => bytesField(2, stopTimeUpdate(stu)));
   const properties = tripProperties(update.tripProperties);
   // `tripLast` puts the trip descriptor (and its properties) after the stop
   // time updates: protobuf does not order fields, and the decoder must not

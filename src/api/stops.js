@@ -115,6 +115,13 @@ export function normalizeRoute(route) {
 }
 
 /**
+ * The route of a departure as it is shown: a departure whose route nobody
+ * names yet (the day of a service change) reads "?", not a blank.
+ * @param {{ route: string }} departure
+ */
+export const shownRoute = (departure) => departure.route || '?';
+
+/**
  * Distance in meters between two points (haversine): enough precision to sort
  * the stops of a neighborhood.
  */

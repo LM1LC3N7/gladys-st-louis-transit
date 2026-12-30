@@ -36,6 +36,7 @@ import {
   STALE_ALERTS_SECONDS,
 } from '../src/api/lines.js';
 import { describeStatus } from '../src/status.js';
+import { clearTransitousCache } from '../src/api/transitous.js';
 import { NETWORK } from '../src/network.js';
 
 const TRIPS = new URL(NETWORK.realtime.tripUpdatesUrl).pathname;
@@ -76,6 +77,7 @@ async function poll(gladys, externalId) {
 }
 
 beforeEach(() => {
+  clearTransitousCache();
   clearPollSchedule();
   clearStateCache();
   clearReadings();

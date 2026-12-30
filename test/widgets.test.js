@@ -16,6 +16,8 @@ import { clearReadings } from '../src/devices/readings.js';
 import { clearRealtimeCache } from '../src/api/realtime.js';
 import { departuresContent } from '../src/widgets/index.js';
 import { truncate, WIDGETS } from '../src/widgets/index.js';
+import { clearTransitousCache } from '../src/api/transitous.js';
+import { ROUTES_MISSING, TIMETABLE_MISSING } from '../src/api/board.js';
 import { NETWORK } from '../src/network.js';
 
 const TRIP_UPDATES_PATH = new URL(NETWORK.realtime.tripUpdatesUrl).pathname;
@@ -50,6 +52,7 @@ function assertValid(content) {
 }
 
 beforeEach(() => {
+  clearTransitousCache();
   clearReadings();
   clearRealtimeCache();
 });
@@ -133,9 +136,10 @@ test('truncate', () => {
 
 test('a scheduled board is grey, marked "~", and asks for no key', () => {
   const now = Math.floor(Date.now() / 1000);
-  const content = departuresContent('Arrêt', [
+  const departures = [
     { route: '70', headsign: 'Downtown', minutes: 5, time: now + 300, realtime: false },
-  ]);
+  ];
+  const content = departuresContent('Arrêt', { departures, incomplete: null });
   assertValid(content);
   const board = content.components.find((component) => component.type === 'status');
   assert.equal(board.items[0].color, 'neutral');
@@ -144,7 +148,55 @@ test('a scheduled board is grey, marked "~", and asks for no key', () => {
 });
 
 test('an empty board says so', () => {
-  const content = departuresContent('Arrêt', []);
+  const content = departuresContent('Arrêt', { departures: [], incomplete: null });
   assertValid(content);
   assert.match(content.components[1].text.fr, /Aucun passage/);
+});
+
+test('a list that may miss departures says why; a route without a name reads "?"', () => {
+  const now = Math.floor(Date.now() / 1000);
+  const departures = [
+    { route: '', headsign: 'Downtown', minutes: 5, time: now + 300, realtime: false },
+  ];
+  for (const { partial } of [TIMETABLE_MISSING, ROUTES_MISSING]) {
+    const content = departuresContent('Arrêt', { departures, incomplete: partial });
+    assertValid(content);
+    assert.deepEqual(content.components.at(-1).text, partial);
+    const board = content.components.find((component) => component.type === 'status');
+    assert.match(board.items[0].label.en, /^Route \? → Downtown/);
+    assert.match(board.items[0].label.fr, /^Ligne \? → Downtown/);
+  }
+});
+
+test('the timetable down: the card of a rail station says so, not "failed"', async () => {
+  stubFetch(routes({ '/v5/stoptimes': { status: 503, body: '' } }));
+  const content = await WIDGETS.departures(createFakeGladys(), {
+    settings: { stop: 'transit-stop:10634' },
+    config: normalizeConfig({ stops: '10634', language: 'fr' }),
+  });
+  assertValid(content);
+  assert.match(content.components[0].text.fr, /service d’horaires \(Transitous\)/);
+});
+
+test('both lines share the one body text of the card', async () => {
+  const card = async (alerts) => {
+    clearRealtimeCache();
+    clearReadings();
+    stubFetch(routes({ [ALERTS_PATH]: alertsFeed(alerts) }));
+    const content = await WIDGETS.line_status(createFakeGladys(), { settings: {}, config });
+    assertValid(content);
+    return content.components.filter(
+      (component) => component.type === 'text' && component.variant === 'body',
+    );
+  };
+  const apart = await card([lineAlert('red', 'Red text.'), lineAlert('blue', 'Blue text.')]);
+  assert.deepEqual(
+    apart.map(({ text }) => text.en),
+    ['Red Line: Red text. · Blue Line: Blue text.'],
+  );
+  const same = await card([lineAlert('red', 'Same text.'), lineAlert('blue', 'Same text.')]);
+  assert.deepEqual(
+    same.map(({ text }) => text.fr),
+    ['Ligne rouge, Ligne bleue : Same text.'],
+  );
 });

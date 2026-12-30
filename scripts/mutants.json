@@ -174,12 +174,6 @@
     "to": "if (false)"
   },
   {
-    "name": "line messages run together",
-    "file": "src/api/lines.js",
-    "from": ".join(' · ')",
-    "to": ".join(' ')"
-  },
-  {
     "name": "the localized title is read as a plain text",
     "file": "src/widgets/index.js",
     "from": "name !== null && typeof name === 'object'",
@@ -196,12 +190,6 @@
     "file": "src/network.js",
     "from": "const FEEDS = 'https://",
     "to": "const FEEDS = 'http://"
-  },
-  {
-    "name": "trip_properties trip_id not read",
-    "file": "src/api/gtfsRealtime.js",
-    "from": "            tripUpdate.properties.tripId ||\n",
-    "to": ""
   },
   {
     "name": "trip_properties headsign not read",
@@ -300,12 +288,6 @@
     "to": ""
   },
   {
-    "name": "r1 M3: a twin of a cancelled trip shown",
-    "file": "src/api/realtime.js",
-    "from": "if (stopTime.tripId && cancelled.has(stopTime.tripId)) continue;",
-    "to": ""
-  },
-  {
     "name": "r1 M3: a DELETED trip shown",
     "file": "src/api/realtime.js",
     "from": "  TRIP_SCHEDULE_RELATIONSHIP.DELETED,\n]);",
@@ -342,42 +324,6 @@
     "to": "return table[key] ?? null;"
   },
   {
-    "name": "a stopped service is only a notice",
-    "file": "src/api/lines.js",
-    "from": "[...noticed].map((id) => [id, stopped ? LINE_STATUS.DISRUPTED : LINE_STATUS.NOTICE])",
-    "to": "[...noticed].map((id) => [id, LINE_STATUS.NOTICE])"
-  },
-  {
-    "name": "a stopped service named by route only is only a notice",
-    "file": "src/api/lines.js",
-    "from": "[...affected].map((id) => [id, stopped ? LINE_STATUS.DISRUPTED : classifyAlert(alert)])",
-    "to": "[...affected].map((id) => [id, classifyAlert(alert)])"
-  },
-  {
-    "name": "an elevator alert shown on the lines",
-    "file": "src/api/lines.js",
-    "from": "if (!stopped && isAccessibility?.(title)) continue;",
-    "to": ""
-  },
-  {
-    "name": "an elevator stopping the service left out",
-    "file": "src/api/lines.js",
-    "from": "if (!stopped && isAccessibility?.(title)) continue;",
-    "to": "if (isAccessibility?.(title)) continue;"
-  },
-  {
-    "name": "an alert without a route ignored",
-    "file": "src/api/lines.js",
-    "from": "if (entities.length === 0 && namesLines?.(title)) {",
-    "to": "if (false) {"
-  },
-  {
-    "name": "a bus alert mentioning the light rail given to the lines",
-    "file": "src/api/lines.js",
-    "from": "if (entities.length === 0 && namesLines?.(title)) {",
-    "to": "if (namesLines?.(title)) {"
-  },
-  {
     "name": "an unknown route read as normal",
     "file": "src/api/lines.js",
     "from": "if (unresolved && line.status === LINE_STATUS.NORMAL) {",
@@ -408,105 +354,9 @@
     "to": "['MLX', 'Red Line'],"
   },
   {
-    "name": "stop word \"suspended\" not read",
-    "file": "src/network.js",
-    "from": "suspend(?:ed|s)|",
-    "to": ""
-  },
-  {
-    "name": "stop word \"suspension\" not read",
-    "file": "src/network.js",
-    "from": "suspension|",
-    "to": ""
-  },
-  {
-    "name": "stop word \"cancelled\" not read",
-    "file": "src/network.js",
-    "from": "cancel(?:l?ed|lations?)|",
-    "to": ""
-  },
-  {
-    "name": "stop word \"not running\" not read",
-    "file": "src/network.js",
-    "from": "not (?:running|operating)|",
-    "to": ""
-  },
-  {
-    "name": "stop word \"not run\" not read",
-    "file": "src/network.js",
-    "from": "not (?:run|operate)|",
-    "to": ""
-  },
-  {
-    "name": "stop word \"shut down\" not read",
-    "file": "src/network.js",
-    "from": "shut ?down|",
-    "to": ""
-  },
-  {
     "name": "stop word \"halted\" not read",
     "file": "src/network.js",
     "from": "halted|",
-    "to": ""
-  },
-  {
-    "name": "stop word \"no service\" not read",
-    "file": "src/network.js",
-    "from": "|no (?:(?:metrolink|light|rail|train|red|blue|line|and|or) ){0,5}service",
-    "to": ""
-  },
-  {
-    "name": "\"no … service\" without the word \"metrolink\"",
-    "file": "src/network.js",
-    "from": "(?:(?:metrolink|light|rail|train|red|blue|line|and|or) )",
-    "to": "(?:(?:light|rail|train|red|blue|line|and|or) )"
-  },
-  {
-    "name": "\"no … service\" without the word \"light\"",
-    "file": "src/network.js",
-    "from": "(?:(?:metrolink|light|rail|train|red|blue|line|and|or) )",
-    "to": "(?:(?:metrolink|rail|train|red|blue|line|and|or) )"
-  },
-  {
-    "name": "\"no … service\" without the word \"rail\"",
-    "file": "src/network.js",
-    "from": "(?:(?:metrolink|light|rail|train|red|blue|line|and|or) )",
-    "to": "(?:(?:metrolink|light|train|red|blue|line|and|or) )"
-  },
-  {
-    "name": "\"no … service\" without the word \"train\"",
-    "file": "src/network.js",
-    "from": "(?:(?:metrolink|light|rail|train|red|blue|line|and|or) )",
-    "to": "(?:(?:metrolink|light|rail|red|blue|line|and|or) )"
-  },
-  {
-    "name": "\"no … service\" without the word \"red\"",
-    "file": "src/network.js",
-    "from": "(?:(?:metrolink|light|rail|train|red|blue|line|and|or) )",
-    "to": "(?:(?:metrolink|light|rail|train|blue|line|and|or) )"
-  },
-  {
-    "name": "\"no … service\" without the word \"blue\"",
-    "file": "src/network.js",
-    "from": "(?:(?:metrolink|light|rail|train|red|blue|line|and|or) )",
-    "to": "(?:(?:metrolink|light|rail|train|red|line|and|or) )"
-  },
-  {
-    "name": "\"no … service\" without the word \"and\"",
-    "file": "src/network.js",
-    "from": "(?:(?:metrolink|light|rail|train|red|blue|line|and|or) )",
-    "to": "(?:(?:metrolink|light|rail|train|red|blue|line|or) )"
-  },
-  {
-    "name": "\"no … service\" without the word \"or\"",
-    "file": "src/network.js",
-    "from": "(?:(?:metrolink|light|rail|train|red|blue|line|and|or) )",
-    "to": "(?:(?:metrolink|light|rail|train|red|blue|line|and) )"
-  },
-  {
-    "name": "back word \"resumes\" not read",
-    "file": "src/network.js",
-    "from": "resum(?:es|ed)|has resumed|",
     "to": ""
   },
   {
@@ -522,12 +372,6 @@
     "to": ""
   },
   {
-    "name": "back word \"no longer\" not read",
-    "file": "src/network.js",
-    "from": "no longer|",
-    "to": ""
-  },
-  {
     "name": "back word \"back to normal\" not read",
     "file": "src/network.js",
     "from": "back to normal|",
@@ -537,18 +381,6 @@
     "name": "back word \"lifted\" not read",
     "file": "src/network.js",
     "from": "lifted|",
-    "to": ""
-  },
-  {
-    "name": "back word \"has ended\" not read",
-    "file": "src/network.js",
-    "from": "|has ended",
-    "to": ""
-  },
-  {
-    "name": "a resumption read as a stop",
-    "file": "src/network.js",
-    "from": " && !SERVICE_BACK.test(title)",
     "to": ""
   },
   {
@@ -598,12 +430,6 @@
     "file": "src/api/realtime.js",
     "from": "DEAD_FEED_SECONDS = 10 * 60",
     "to": "DEAD_FEED_SECONDS = 100 * 60"
-  },
-  {
-    "name": "a filtered stop of unknown routes read as no departure",
-    "file": "src/api/realtime.js",
-    "from": "departures.length === 0 && unknownRoutes > 0",
-    "to": "false"
   },
   {
     "name": "a trip without route_id not looked up in the table",
@@ -784,5 +610,605 @@
     "file": "src/api/routeTable.js",
     "from": "if (!table && restored) {",
     "to": "if (restored) {"
+  },
+  {
+    "name": "line messages run together",
+    "file": "src/api/lines.js",
+    "from": "const SEPARATOR = ' · ';",
+    "to": "const SEPARATOR = ' ';"
+  },
+  {
+    "name": "trip_properties trip_id not read",
+    "file": "src/api/gtfsRealtime.js",
+    "from": "        tripUpdate?.properties.tripId ||\n",
+    "to": ""
+  },
+  {
+    "name": "r1 M3: a twin of a cancelled trip shown",
+    "file": "src/api/realtime.js",
+    "from": "run.tripId === stopTime.tripId && sameDay(run.startDate, stopTime.startDate)",
+    "to": "false"
+  },
+  {
+    "name": "a cancellation of another day hides a prediction",
+    "file": "src/api/realtime.js",
+    "from": "run.tripId === stopTime.tripId && sameDay(run.startDate, stopTime.startDate)",
+    "to": "run.tripId === stopTime.tripId"
+  },
+  {
+    "name": "a terminus shown as a departure",
+    "file": "src/api/realtime.js",
+    "from": "if (stopTime.terminus) continue;",
+    "to": ""
+  },
+  {
+    "name": "a prediction at 999 min shown",
+    "file": "src/api/realtime.js",
+    "from": "if (minutes >= BOARD_MINUTES) continue;",
+    "to": ""
+  },
+  {
+    "name": "a stopped service is only a notice",
+    "file": "src/api/lines.js",
+    "from": "[id, stopped(id) ? LINE_STATUS.DISRUPTED : LINE_STATUS.NOTICE]",
+    "to": "[id, LINE_STATUS.NOTICE]"
+  },
+  {
+    "name": "a stopped service named by route only is only a notice",
+    "file": "src/api/lines.js",
+    "from": "stopped(id) ? LINE_STATUS.DISRUPTED : classifyAlert(alert)",
+    "to": "classifyAlert(alert)"
+  },
+  {
+    "name": "an elevator alert shown on the lines",
+    "file": "src/api/lines.js",
+    "from": "if (said === 'elevator') continue;",
+    "to": ""
+  },
+  {
+    "name": "an alert without a route ignored",
+    "file": "src/api/lines.js",
+    "from": "if (entities.length === 0 && (speaksOfLines || station)) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "a bus alert mentioning the light rail given to the lines",
+    "file": "src/api/lines.js",
+    "from": "if (entities.length === 0 && (speaksOfLines || station)) {",
+    "to": "if (speaksOfLines || station) {"
+  },
+  {
+    "name": "r1 M3: a station alert ignored",
+    "file": "src/api/lines.js",
+    "from": "(speaksOfLines || station)",
+    "to": "speaksOfLines"
+  },
+  {
+    "name": "r1 M3: any stop taken for a station",
+    "file": "src/api/lines.js",
+    "from": "stopByCode(entity.stopId)?.scheduleOnly",
+    "to": "stopByCode(entity.stopId)"
+  },
+  {
+    "name": "r1 M3: the original title not read",
+    "file": "src/api/lines.js",
+    "from": "const text = [alert.rawTitle, title,",
+    "to": "const text = [title,"
+  },
+  {
+    "name": "r1 M3: the description not read",
+    "file": "src/api/lines.js",
+    "from": "title, pickText(alert.descriptionText, 'en')].join(' ')",
+    "to": "title].join(' ')"
+  },
+  {
+    "name": "a station alert without the light rail disrupts both lines",
+    "file": "src/api/lines.js",
+    "from": "      (entities.length > 0 || speaksOfLines);",
+    "to": "      true;"
+  },
+  {
+    "name": "words naming one line disrupt the other",
+    "file": "src/api/lines.js",
+    "from": "(named.length === 0 || named.includes(id))",
+    "to": "true"
+  },
+  {
+    "name": "the title alone as the message",
+    "file": "src/api/lines.js",
+    "from": "  if (!description) return title;",
+    "to": "  if (title) return title;"
+  },
+  {
+    "name": "a long message takes the room of the next",
+    "file": "src/api/lines.js",
+    "from": "boundMessage(message, share)",
+    "to": "boundMessage(message)"
+  },
+  {
+    "name": "stop word \"suspended\" not read",
+    "file": "src/network.js",
+    "from": "(?:suspended|suspension|cancell?ed",
+    "to": "(?:suspension|cancell?ed"
+  },
+  {
+    "name": "stop word \"cancelled\" not read",
+    "file": "src/network.js",
+    "from": "suspension|cancell?ed|",
+    "to": "suspension|"
+  },
+  {
+    "name": "stop word \"shut down\" not read",
+    "file": "src/network.js",
+    "from": "cancell?ed|shut ?down|halted",
+    "to": "cancell?ed|halted"
+  },
+  {
+    "name": "stop word \"halted\" not read (2)",
+    "file": "src/network.js",
+    "from": "|halted|closed|stopped|",
+    "to": "|closed|stopped|"
+  },
+  {
+    "name": "stop word \"closed\" not read",
+    "file": "src/network.js",
+    "from": "|halted|closed|stopped|",
+    "to": "|halted|stopped|"
+  },
+  {
+    "name": "stop word \"not running\" not read",
+    "file": "src/network.js",
+    "from": "(?:not|no longer) (?:running|operating)(?!",
+    "to": "(?:no longer) (?:running|operating)(?!"
+  },
+  {
+    "name": "stop word \"no longer running\" not read",
+    "file": "src/network.js",
+    "from": "(?:not|no longer) (?:running|operating)(?!",
+    "to": "(?:not) (?:running|operating)(?!"
+  },
+  {
+    "name": "stop word \"do not operate\" not read",
+    "file": "src/network.js",
+    "from": "|(?:do|does|will) not (?:run|operate)(?! (?:on|at|to|as|their|normal)\\\\b)",
+    "to": ""
+  },
+  {
+    "name": "\"not running on schedule\" read as stopped",
+    "file": "src/network.js",
+    "from": "(?:running|operating)(?! (?:on|at|to|as|their|normal)\\\\b)|",
+    "to": "(?:running|operating)|"
+  },
+  {
+    "name": "\"suspends service\" not read",
+    "file": "src/network.js",
+    "from": "  `\\\\bsuspend(?:s|ed|ing)${FILLER} (?:service|trains?|lines?|metrolink|light rail)\\\\b${NOT_THE_SERVICE}`,\n",
+    "to": ""
+  },
+  {
+    "name": "\"suspension of\" not read",
+    "file": "src/network.js",
+    "from": "\\\\b(?:suspension|cancell?ations?",
+    "to": "\\\\b(?:cancell?ations?"
+  },
+  {
+    "name": "\"cancellations on\" not read",
+    "file": "src/network.js",
+    "from": "(?:suspension|cancell?ations?|shut ?down) (?:of",
+    "to": "(?:suspension|shut ?down) (?:of"
+  },
+  {
+    "name": "\"cancellation of single-tracking\" read as stopped",
+    "file": "src/network.js",
+    "from": "(?:of|on|to|for)${FILLER} (?:service|trains?|trips|lines?|metrolink|light rail)\\\\b${NOT_THE_SERVICE}",
+    "to": "(?:of|on|to|for)${FILLER} (?:service|trains?|trips|lines?|metrolink|light rail)\\\\b"
+  },
+  {
+    "name": "\"no service\" not read",
+    "file": "src/network.js",
+    "from": "  `\\\\bno${FILLER} (?:service|trains?|trips|lines?|metrolink|light rail)\\\\b${NOT_THE_SERVICE}`,\n",
+    "to": ""
+  },
+  {
+    "name": "\"no train delays\" read as stopped",
+    "file": "src/network.js",
+    "from": "\\\\bno${FILLER} (?:service|trains?|trips|lines?|metrolink|light rail)\\\\b${NOT_THE_SERVICE}",
+    "to": "\\\\bno${FILLER} (?:service|trains?|trips|lines?|metrolink|light rail)\\\\b"
+  },
+  {
+    "name": "a bus service suspended read as the trains",
+    "file": "src/network.js",
+    "from": "  '(?<!\\\\b(?:elevators?|escalators?|shuttles?|bus|buses|metrobus|van) )' +\n",
+    "to": ""
+  },
+  {
+    "name": "r1 I2: works between the service and the word",
+    "file": "src/network.js",
+    "from": "(?:(?! ${OTHER_SUBJECT}\\\\b)[^:]){0,80}",
+    "to": "[^:]{0,80}"
+  },
+  {
+    "name": "a pending return read as a return",
+    "file": "src/network.js",
+    "from": "const now = sentence.replace(PENDING_RETURN, '');",
+    "to": "const now = sentence;"
+  },
+  {
+    "name": "a resumption read as a stop",
+    "file": "src/network.js",
+    "from": "said.includes('stopped') && !said.includes('back')",
+    "to": "said.includes('stopped')"
+  },
+  {
+    "name": "back word \"restored\" not read (2)",
+    "file": "src/network.js",
+    "from": "|restored|reopen(?:s|ed)",
+    "to": "|reopen(?:s|ed)"
+  },
+  {
+    "name": "r1 I2: a stop for later read as now",
+    "file": "src/network.js",
+    "from": "return said && !NOT_NOW.test(now) ? 'stopped' : 'other';",
+    "to": "return said ? 'stopped' : 'other';"
+  },
+  {
+    "name": "\"tonight\" not read as later",
+    "file": "src/network.js",
+    "from": "will|tonight|tomorrow",
+    "to": "will|tomorrow"
+  },
+  {
+    "name": "\"weekend\" not read as later",
+    "file": "src/network.js",
+    "from": "|weekend|weekday",
+    "to": "|weekday"
+  },
+  {
+    "name": "a day of the week not read as later",
+    "file": "src/network.js",
+    "from": "(?:mon|tues|wednes|thurs|fri|satur|sun)days?",
+    "to": "(?:mon|tues|wednes|thurs|fri|satur)days?"
+  },
+  {
+    "name": "an hour not read as later",
+    "file": "src/network.js",
+    "from": "|(?:after|from|before) \\d{1,2}(?::\\d\\d)? ?(?:[ap]\\.?m|$)",
+    "to": ""
+  },
+  {
+    "name": "r1 I3: an elevator read as the trains",
+    "file": "src/network.js",
+    "from": "if (elevator !== -1 && !TROUBLE_FIRST.test(before)) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "trains delayed by an elevator left out",
+    "file": "src/network.js",
+    "from": "if (elevator !== -1 && !TROUBLE_FIRST.test(before)) {",
+    "to": "if (elevator !== -1) {"
+  },
+  {
+    "name": "an elevator stopping the trains left out",
+    "file": "src/network.js",
+    "from": "return TRAINS_IN_TROUBLE.test(after) ? 'other' : 'elevator';",
+    "to": "return 'elevator';"
+  },
+  {
+    "name": "a scheduled departure not added",
+    "file": "src/api/board.js",
+    "from": "[...tracked.departures, ...planned.departures]",
+    "to": "[...tracked.departures]"
+  },
+  {
+    "name": "a cancelled run comes back as scheduled",
+    "file": "src/api/board.js",
+    "from": "if (runs.some((run) => run.cancelled)) return true;",
+    "to": ""
+  },
+  {
+    "name": "another day cancelled hides today",
+    "file": "src/api/board.js",
+    "from": "run.tripId === tripId && sameDay(run.startDate, date)",
+    "to": "run.tripId === tripId"
+  },
+  {
+    "name": "another day predicted hides today",
+    "file": "src/api/board.js",
+    "from": "stopTime.tripId === tripId && sameDay(stopTime.startDate, date)",
+    "to": "stopTime.tripId === tripId"
+  },
+  {
+    "name": "a tracked departure shown twice",
+    "file": "src/api/board.js",
+    "from": "          call.departure?.time ||\n",
+    "to": ""
+  },
+  {
+    "name": "a skipped stop comes back as scheduled",
+    "file": "src/api/board.js",
+    "from": "          call.scheduleRelationship === STOP_SCHEDULE_RELATIONSHIP.SKIPPED,",
+    "to": "          false,"
+  },
+  {
+    "name": "a bus gone by comes back as scheduled",
+    "file": "src/api/board.js",
+    "from": "if (runs.some((run) => scheduled <= run.nextScheduled)) return true;",
+    "to": ""
+  },
+  {
+    "name": "a bus still ahead left out",
+    "file": "src/api/board.js",
+    "from": "scheduled <= run.nextScheduled",
+    "to": "run.nextScheduled"
+  },
+  {
+    "name": "the same bus under two trip ids shown twice",
+    "file": "src/api/board.js",
+    "from": "Math.abs(departure.scheduled - scheduled) < SAME_MINUTE_SECONDS",
+    "to": "false"
+  },
+  {
+    "name": "another route paired",
+    "file": "src/api/board.js",
+    "from": "        departure.route === route &&\n",
+    "to": ""
+  },
+  {
+    "name": "a known trip paired with its neighbour",
+    "file": "src/api/board.js",
+    "from": "const strangers = tracked.filter(({ tripId }) => !listed.has(tripId));",
+    "to": "const strangers = tracked;"
+  },
+  {
+    "name": "a departure cancelled in the timetable shown",
+    "file": "src/api/board.js",
+    "from": "if (cancelled || scheduled <",
+    "to": "if (scheduled <"
+  },
+  {
+    "name": "a planned departure already gone shown",
+    "file": "src/api/board.js",
+    "from": "if (cancelled || scheduled < nowSeconds - DEPARTED_GRACE_SECONDS) continue;",
+    "to": "if (cancelled) continue;"
+  },
+  {
+    "name": "a planned departure at 999 min shown",
+    "file": "src/api/board.js",
+    "from": "if (minutes >= BOARD_MINUTES || givenByFeed(entry)) continue;",
+    "to": "if (givenByFeed(entry)) continue;"
+  },
+  {
+    "name": "r1 I4: an unnamed planned route left out silently",
+    "file": "src/api/board.js",
+    "from": "      unknownRoutes += 1;\n",
+    "to": ""
+  },
+  {
+    "name": "the route filter skips the timetable",
+    "file": "src/api/board.js",
+    "from": "if (stop.routes.length > 0 && !stop.routes.includes(normalizeRoute(route))) continue;",
+    "to": ""
+  },
+  {
+    "name": "a loop shown twice",
+    "file": "src/api/board.js",
+    "from": "if (shown.has(run)) continue;",
+    "to": ""
+  },
+  {
+    "name": "a rail station without a timetable is an empty board",
+    "file": "src/api/board.js",
+    "from": "if (source === 'schedule' && timetable.error) throw timetable.error;",
+    "to": ""
+  },
+  {
+    "name": "the timetable down not said",
+    "file": "src/api/board.js",
+    "from": "if (timetable.error || (timetable.failing && left < FEW_DEPARTURES))",
+    "to": "if (timetable.failing && left < FEW_DEPARTURES)"
+  },
+  {
+    "name": "a timetable running low not said",
+    "file": "src/api/board.js",
+    "from": "(timetable.failing && left < FEW_DEPARTURES)",
+    "to": "false"
+  },
+  {
+    "name": "a timetable not renewed said missing at once",
+    "file": "src/api/board.js",
+    "from": "timetable.failing && left < FEW_DEPARTURES",
+    "to": "timetable.failing"
+  },
+  {
+    "name": "r1 I4: unknown routes not said",
+    "file": "src/api/board.js",
+    "from": "tracked.unknownRoutes + planned.unknownRoutes > 0",
+    "to": "false"
+  },
+  {
+    "name": "an uncertain empty board read as no departure",
+    "file": "src/api/board.js",
+    "from": "if (missing && departures.length === 0) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "terminus never marked",
+    "file": "src/api/gtfsRealtime.js",
+    "from": "terminus: index >= atLastStop",
+    "to": "terminus: false"
+  },
+  {
+    "name": "the time of the timetable without the delay",
+    "file": "src/api/gtfsRealtime.js",
+    "from": "event.time - (event.delay ?? 0)",
+    "to": "event.time"
+  },
+  {
+    "name": "only the first stop tried for the next planned time",
+    "file": "src/api/gtfsRealtime.js",
+    "from": "if (nextScheduled === undefined) nextScheduled",
+    "to": "nextScheduled"
+  },
+  {
+    "name": "the neighbours fill the timetable",
+    "file": "src/api/transitous.js",
+    "from": "&radius=${STOP_RADIUS_METERS}&exactRadius=true",
+    "to": "&radius=${STOP_RADIUS_METERS}"
+  },
+  {
+    "name": "an answer without a list read as empty",
+    "file": "src/api/transitous.js",
+    "from": "if (!Array.isArray(payload?.stopTimes)) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "an answer for another stop read as empty",
+    "file": "src/api/transitous.js",
+    "from": "if (entries.length > 0 && own.length === 0) {",
+    "to": "if (false) {"
+  },
+  {
+    "name": "a terminus of the timetable shown",
+    "file": "src/api/transitous.js",
+    "from": "if (place.pickupType === 'NOT_ALLOWED') return null;",
+    "to": ""
+  },
+  {
+    "name": "the predicted time taken for the planned one",
+    "file": "src/api/transitous.js",
+    "from": "place.scheduledDeparture ?? place.departure",
+    "to": "place.departure"
+  },
+  {
+    "name": "the timetable never read again",
+    "file": "src/api/transitous.js",
+    "from": "sinceAttempt >= TIMETABLE_REFRESH_MS",
+    "to": "false"
+  },
+  {
+    "name": "a timetable older than 6 h kept",
+    "file": "src/api/transitous.js",
+    "from": "age >= TIMETABLE_MAX_MS",
+    "to": "false"
+  },
+  {
+    "name": "a clock going back keeps the timetable fresh",
+    "file": "src/api/transitous.js",
+    "from": "if (sinceAttempt < 0 || ",
+    "to": "if ("
+  },
+  {
+    "name": "a failure tried again at once",
+    "file": "src/api/transitous.js",
+    "from": "if (sinceAttempt < TIMETABLE_RETRY_MS) return false;",
+    "to": ""
+  },
+  {
+    "name": "a failure waits half an hour",
+    "file": "src/api/transitous.js",
+    "from": "if (entry.error || !usable(entry, nowSeconds, mono)) return true;",
+    "to": ""
+  },
+  {
+    "name": "a complete timetable asked again",
+    "file": "src/api/transitous.js",
+    "from": "return entry.full && left < FEW_DEPARTURES;",
+    "to": "return left < FEW_DEPARTURES;"
+  },
+  {
+    "name": "a timetable running out not asked again",
+    "file": "src/api/transitous.js",
+    "from": "return entry.full && left < FEW_DEPARTURES;",
+    "to": "return false;"
+  },
+  {
+    "name": "a timetable run out read as empty",
+    "file": "src/api/transitous.js",
+    "from": "entry.departures.at(-1).scheduled >= nowSeconds",
+    "to": "true"
+  },
+  {
+    "name": "two reads of a timetable at once",
+    "file": "src/api/transitous.js",
+    "from": "if (!entry.pending && due(",
+    "to": "if (due("
+  },
+  {
+    "name": "a refresh waited for",
+    "file": "src/api/transitous.js",
+    "from": "if (entry.pending && !usable(entry, nowSeconds, mono)) await entry.pending;",
+    "to": "if (entry.pending) await entry.pending;"
+  },
+  {
+    "name": "a failing refresh not told",
+    "file": "src/api/transitous.js",
+    "from": "failing: entry.error !== null",
+    "to": "failing: false"
+  },
+  {
+    "name": "r1 I4: the light rail named by its route_id only",
+    "file": "src/api/transitous.js",
+    "from": "routeLabel(routeId) ?? labelOfRoute(names).slice(0, MAX_ROUTE)",
+    "to": "routeLabel(routeId) ?? ''"
+  },
+  {
+    "name": "incomplete not in the summary",
+    "file": "src/devices/stop.js",
+    "from": "return incomplete ? `${board} (${LABELS[language].incomplete})` : board;",
+    "to": "return board;"
+  },
+  {
+    "name": "r1 M1: a blank route on the device",
+    "file": "src/devices/stop.js",
+    "from": "text: departure ? shownRoute(departure) : ''",
+    "to": "text: departure ? departure.route : ''"
+  },
+  {
+    "name": "r1 M1: a blank route in the summary",
+    "file": "src/devices/stop.js",
+    "from": "`${shownRoute(departure)} ${",
+    "to": "`${departure.route} ${"
+  },
+  {
+    "name": "r1 M4: the message of Transitous not on the card",
+    "file": "src/widgets/index.js",
+    "from": "if (err.userMessage) {",
+    "to": "if (err.userMessage && err.name === 'RealtimeApiError') {"
+  },
+  {
+    "name": "incomplete not on the card",
+    "file": "src/widgets/index.js",
+    "from": "  if (incomplete) {",
+    "to": "  if (false) {"
+  },
+  {
+    "name": "a scene told \"0\" on an incomplete list",
+    "file": "src/scenes/actions.js",
+    "from": "if (departures.length === 0 && incomplete) throw new Error(incomplete.en);",
+    "to": ""
+  },
+  {
+    "name": "a scene not told of an unnamed route",
+    "file": "src/scenes/actions.js",
+    "from": "route !== '' && board.departures.some((departure) => !departure.route)",
+    "to": "false"
+  },
+  {
+    "name": "r1 M1: a blank route in the scene event",
+    "file": "src/scenes/triggers.js",
+    "from": "route: shownRoute(departure),",
+    "to": "route: departure.route,"
+  },
+  {
+    "name": "r1 M6: the tracks lost from a stop name",
+    "file": "src/network.js",
+    "from": "    .replace(/\\bmetrolink tracks\\b/gi, 'LIGHT RAIL TRACKS')\n",
+    "to": ""
+  },
+  {
+    "name": "a description asked again every time",
+    "file": "src/api/transitous.js",
+    "from": "if (description && age >= 0 && age < DESCRIPTION_MAX_MS) return description;",
+    "to": ""
   }
 ]

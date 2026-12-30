@@ -25,6 +25,7 @@ import { DEVICE_TYPE as STOP_TYPE } from '../devices/stop.js';
 import { DEVICE_TYPE as LINES_TYPE } from '../devices/lineStatus.js';
 import { DEVICE_TYPE as BIKE_TYPE } from '../devices/bikeStation.js';
 import { LINE_STATUS } from '../api/lines.js';
+import { shownRoute } from '../api/stops.js';
 
 const logger = createLogger({ name: 'scenes' });
 
@@ -207,16 +208,18 @@ export function sceneEventsBetween(
 ) {
   switch (blueprint.type) {
     case STOP_TYPE:
-      return departureCrossings(previous, current).map(({ departure, threshold }) => ({
-        key: SCENE_TRIGGERS.DEPARTURE_APPROACHING,
-        data: {
-          stop: deviceExternalId,
-          stop_name: name,
-          route: departure.route,
-          threshold: String(threshold),
-          minutes: departure.minutes,
-        },
-      }));
+      return departureCrossings(previous.departures, current.departures).map(
+        ({ departure, threshold }) => ({
+          key: SCENE_TRIGGERS.DEPARTURE_APPROACHING,
+          data: {
+            stop: deviceExternalId,
+            stop_name: name,
+            route: shownRoute(departure),
+            threshold: String(threshold),
+            minutes: departure.minutes,
+          },
+        }),
+      );
     case LINES_TYPE:
       return lineEvents(previous, current).map(({ line, event }) => ({
         key: SCENE_TRIGGERS.LINE_STATUS_CHANGED,
