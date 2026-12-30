@@ -2000,8 +2000,8 @@
   {
     "name": "r4: I1: a good answer already on its way lifts the pause",
     "file": "src/api/http.js",
-    "from": "if (!(pauses.get(key)?.order < sentAt)) return;",
-    "to": "if (!pauses.has(key)) return;"
+    "from": "if (pause.order < sentAt) pauses.delete(key);",
+    "to": "if (pause) pauses.delete(key);"
   },
   {
     "name": "r4: I1: a restored pause never lifted",
@@ -2224,5 +2224,41 @@
     "file": "docs/en.md",
     "from": "The timetable is asked again after 5 minutes",
     "to": "The timetable is asked again every 5 minutes"
+  },
+  {
+    "name": "a good answer already on its way does not reset the count of failures",
+    "file": "src/api/http.js",
+    "from": "else if (pause.failures > 1) pause.failures = 1;",
+    "to": "else if (pause.failures > 1) return;"
+  },
+  {
+    "name": "a good answer already on its way forgets the pause",
+    "file": "src/api/http.js",
+    "from": "else if (pause.failures > 1) pause.failures = 1;",
+    "to": "else if (pause.failures > 1) pauses.delete(key);"
+  },
+  {
+    "name": "r5 minor 3: \"Metro Transit service\" not read as the trains",
+    "file": "src/network.js",
+    "from": "|metro|transit|passenger|(?:east|west)bound)",
+    "to": "|metro|passenger|(?:east|west)bound)"
+  },
+  {
+    "name": "r5 minor 3: \"MetroLink passenger service\" not read as the trains",
+    "file": "src/network.js",
+    "from": "|metro|transit|passenger|(?:east|west)bound)",
+    "to": "|metro|transit|(?:east|west)bound)"
+  },
+  {
+    "name": "r5 minor 3: \"At this time service\" not read as the trains",
+    "file": "src/network.js",
+    "from": "|(?<=\\\\bthis time ))service`",
+    "to": ")service`"
+  },
+  {
+    "name": "r5 minor 3: \"Bus transit service\" read as the trains",
+    "file": "src/network.js",
+    "from": "(?:(?:transit|passenger) ){0,2}",
+    "to": ""
   }
 ]

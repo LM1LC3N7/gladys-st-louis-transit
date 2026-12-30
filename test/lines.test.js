@@ -451,6 +451,25 @@ test('r4 minor 7: another service suspended is a notice, not the trains stopped'
   }
 });
 
+test('r5 minor 3: the transit or passenger service is that of the trains', () => {
+  const { NOTICE, DISRUPTED } = LINE_STATUS;
+  for (const [title, expected] of [
+    ['Metro Transit service suspended', DISRUPTED],
+    ['All Metro Transit service suspended', DISRUPTED],
+    ['MetroLink passenger service suspended', DISRUPTED],
+    ['At this time service is suspended', DISRUPTED],
+    ['WiFi service suspended', NOTICE],
+    ['Security service suspended', NOTICE],
+    ['Call-A-Ride service suspended', NOTICE],
+    ['At this time WiFi service is suspended', NOTICE],
+    ['Real time service is suspended', NOTICE],
+    ['Bus transit service suspended', NOTICE],
+    ['Call-A-Ride passenger service suspended', NOTICE],
+  ]) {
+    assert.equal(statuses(tidied([written(['red'], title)])).red, expected, title);
+  }
+});
+
 test('an alert without a route that names the trains or both lines is theirs', () => {
   const nameless = (title) => ({ headerText: [{ text: title, language: 'en' }] });
   const { NOTICE, DISRUPTED } = LINE_STATUS;
@@ -629,6 +648,7 @@ test('the words of an alert are read in bounded time', () => {
     'no red line is ',
     'will be tonight due to ',
     'elevator back to service at ',
+    'bus transit passenger service ',
   ]) {
     const started = performance.now();
     tidied([written(['red'], piece.repeat(1500), piece.repeat(1500))]);

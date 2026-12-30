@@ -193,8 +193,13 @@ function recordFailure(key, sentAt, asked, atLeast = 1) {
  * @param {number} sentAt the place of the request in `events`
  */
 function recordSuccess(key, sentAt) {
-  if (!(pauses.get(key)?.order < sentAt)) return;
-  pauses.delete(key);
+  const pause = pauses.get(key);
+  if (!pause) return;
+  if (pause.order < sentAt) pauses.delete(key);
+  // The pause stays, but the source does answer: one stop refused each time
+  // before the others are served must not make it grow for all of them.
+  else if (pause.failures > 1) pause.failures = 1;
+  else return;
   schedulePausesSave();
 }
 

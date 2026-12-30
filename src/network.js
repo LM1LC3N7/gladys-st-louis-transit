@@ -140,9 +140,10 @@ const TRAINS = 'trains|train(?= (?:service|operations|traffic|lines?)\\b)';
 const PLAIN_WORDS = `${TRAINS}|service|trips|operations|lines?|red|blue|and|or|&|metrolink|light|rail|is|are|will be|has|have|been|was|now|currently|temporarily|all|a|the`;
 /**
  * The service of the trains: any other word right before it makes it another one
- * ("WiFi service", "Security service", "Call-A-Ride service").
+ * ("WiFi service", "Security service", "Call-A-Ride service"), also behind
+ * "transit" or "passenger" ("Bus transit service"). "At this time" is no such word.
  */
-const SERVICE = `(?<!\\b(?!(?:${PLAIN_WORDS}|metro|(?:east|west)bound)\\b)[\\w'’-]+ )service`;
+const SERVICE = `(?:(?<!\\b(?!(?:${PLAIN_WORDS}|metro|transit|passenger|(?:east|west)bound)\\b)[\\w'’-]+ (?:(?:transit|passenger) ){0,2})|(?<=\\bthis time ))service`;
 /** What the light rail runs, as the subject of a sentence. */
 const SUBJECT =
   '(?<!\\b(?:elevators?|escalators?|shuttles?|bus|buses|metrobus|van) )' +

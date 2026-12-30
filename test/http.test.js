@@ -471,6 +471,25 @@ test('a pause survives a restart, dated on the wall clock', async (t) => {
   assert.doesNotMatch(JSON.stringify(saved), /\?/);
 });
 
+test('a stop refused each time before the others are served does not make the pause grow', async () => {
+  for (const refusal of [refused(500), refused(429)]) {
+    clearPauses();
+    const waiting = heldFetch();
+    for (const minutes of [1, 2, 2, 2]) {
+      const sent = waiting.length;
+      const reads = [1, 2, 3].map(() => request(TIMETABLES).then(readBody));
+      waiting[sent](refusal());
+      await reads[0];
+      waiting[sent + 1](new Response('ok'));
+      waiting[sent + 2](new Response('ok'));
+      await Promise.all(reads);
+      // The pause itself is kept.
+      assert.equal(pausedFor(TIMETABLES), minutes * PAUSE_MIN_MS);
+      clock.advance(minutes * PAUSE_MIN_MS);
+    }
+  }
+});
+
 test('after a restart, a failure still doubles the pause, a good answer lifts it and its count', async (t) => {
   await dataDir(t);
   let down = true;

@@ -43,7 +43,9 @@
   all the stops are asked side by side; each refusal doubled the pause of
   Transitous, up to 6 hours for ten stops. A failure counts only when its request was
   sent after the last one counted, never shortens a pause, and a good answer lifts
-  a pause only when its request was sent after it. A source down for 40 min still
+  a pause only when its request was sent after it. Sent before, it leaves the pause
+  and puts the count back to one: a stop always refused before the others are
+  served paused them for hours. A source down for 40 min still
   keeps a pause of up to about as long after its return.
 - **A bus that has left starts nothing** (review r4): the new marks of a jump from 6
   minutes to "gone" are dropped, like the second tries.
@@ -71,8 +73,8 @@
   single track, skip, bypass, not stopping or served, or a closing along with a
   station, a platform or a stop (review r4). "Elevator at Union Station closed" is
   then a notice too: rather one too many than a wrong "Normal". The service counts as
-  that of the trains only behind a plain word ("train", "all", "the"…): "WiFi service
-  suspended" is a notice. It disrupts when
+  that of the trains only behind a plain word ("train", "transit", "passenger",
+  "the"…) or "at this time": "WiFi service suspended" is a notice. It disrupts when
   another sentence says that the line, not the station, is stopped. A text naming one line
   gives the other a notice at most. Without a route: both lines when it speaks of
   the light rail or the trains, or a notice when it names one of its stations.
@@ -111,6 +113,15 @@
 
 ## Next
 
+- **One stop always in 5xx, asked first** (review r5, minor 2, older than r4): without
+  a usable timetable its read is waited for, fails and pauses Transitous, so the other
+  stops are not asked and all try again together. Tried by the reviewer: a read not
+  sent because of a pause is due again as soon as the pause ends, and the failing stop
+  waits 5, 10, 20… min; it costs up to 32 min of pause after a cut of 40 min.
+- **Elevator alerts still "Normal"** (review r5, minor 4): "The station is not being
+  served", "is temporarily shut down", "Grand is closed", "No boarding at this
+  station", "15 minutes late", "no longer stopping at Grand". Words to add:
+  `being serv`, `shut`, `late`, `no (stop|boarding)`, `no longer stop`, `n't stop`.
 - Regenerate `gtfs/` (`npm run update-stops`) when stops are added, at the
   latest before 2027-03-14 (end of the calendar).
 - Run `scripts/mutants.mjs` again after a change of a guard.
