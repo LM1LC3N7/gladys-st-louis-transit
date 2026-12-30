@@ -183,15 +183,16 @@ autant que les lignes (voie unique, station fermée, bus de remplacement). Donc 
   moment : « Red Line service suspended », « trains not running », « no
   service »… ;
 - dans le doute, elle reste un **avis** : autre chose est suspendu (travaux, voie
-  unique, contrôles), une seule rame est annulée, seul l’horaire habituel est
+  unique, contrôles, le WiFi ou un autre service), une seule rame est annulée, seul l’horaire habituel est
   suspendu, c’est pour ce week-end ou à une heure donnée, ou le service a repris ;
 - « tonight » et « this evening » (ce soir) sont lus avec l’heure de Saint-Louis :
   un avis jusqu’à 18 h, une perturbation de 18 h à 3 h (« not operating
   tonight », « will not operate tonight ») ;
 - quand le texte ne nomme qu’une ligne, l’autre reçoit au plus un avis ;
 - une alerte sur un **ascenseur ou un escalator** est écartée, sauf si elle nomme
-  les rames, le service ou une ligne, quoi qu’elle en dise, ou annonce des retards
-  ou une station fermée : c’est alors un avis aussi ;
+  les rames, le service ou une ligne, quoi qu’elle en dise, ou parle d’un retard,
+  d’une voie unique, d’un arrêt sauté, d’une station ou d’un quai fermé : c’est
+  alors un avis aussi, même si seul l’ascenseur est finalement concerné ;
 - une alerte qui ne nomme aucune ligne compte pour les deux quand elle parle du
   métro léger, des rames ou d’une de ses stations ; les autres sont ignorées ;
 - `Inconnu` : le flux des alertes a plus de 10 minutes (son message le dit),
@@ -218,6 +219,10 @@ autant que les lignes (voie unique, station fermée, bus de remplacement). Donc 
     l’événement, il est renvoyé une seule fois, à la lecture suivante, s’il est
     encore vrai : pas pour un bus parti, de nouveau plus loin, ou déjà passé sous
     un nombre de minutes plus petit.
+  - Un bus déjà parti ne lance jamais la scène, même si l’intégration ne l’a pas lu
+    entre-temps (un bus à 6 minutes, puis parti à la lecture suivante).
+  - **Ligne** : écrivez-la exactement comme sur le tableau, majuscules comprises
+    (`70`, `12X`, `Red Line`). « red line » ou « 12x » ne lance jamais la scène.
   - Près du premier arrêt d’une ligne, un bus n’est souvent suivi que déjà en
     dessous du nombre de minutes choisi : la scène part alors à ce moment, si le
     bus était dans la liste avant, en horaire prévu, plus loin.
@@ -239,20 +244,20 @@ autant que les lignes (voie unique, station fermée, bus de remplacement). Donc 
 
 ## Dépannage
 
-| Message ou symptôme                                                          | Que faire                                                                                                            |
-| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| « indiquez l’adresse de votre maison »                                       | _Paramètres → Maisons_ : placez la maison sur la carte, puis enregistrez à nouveau la configuration.                 |
-| « Gladys n’a pas partagé la position de votre maison »                       | Réinstallez l’intégration en acceptant l’accès à la position, ou tapez des numéros d’arrêt.                          |
-| Rien dans l’onglet Découverte                                                | Lisez le message de la page de configuration : il dit ce qui manque.                                                 |
-| « L’arrêt … n’est pas dans la liste des arrêts St. Louis »                   | Vérifiez le numéro. Un arrêt tout neuf arrive avec la version suivante de l’intégration.                             |
-| « St. Louis a mal répondu ces derniers temps : prochain essai dans … »       | Rien à faire : l’intégration réessaie seule à ce moment ; les appareils affichent 999 / `Inconnu`.                   |
-| « Le flux de données ouvertes de St. Louis a disparu »                       | L’agence a retiré ou déplacé le flux : surveillez les mises à jour de cette intégration.                             |
-| « Le serveur de données ouvertes de St. Louis refuse le flux »               | L’agence a restreint l’accès au flux : surveillez les mises à jour de cette intégration.                             |
-| « Numéros de ligne … pas encore connus (nouveau service) »                   | Un changement de service : rien à faire, c’est réglé en général en moins d’une heure.                                |
-| « … n’est plus mis à jour depuis … min »                                     | Le flux de l’agence est arrêté : rien à faire, les appareils reviennent avec lui.                                    |
-| « (liste incomplète) », « Le service d’horaires (Transitous) ne répond pas » | Rien à faire : les bus suivis restent affichés, et les horaires sont redemandés toutes les 5 minutes.                |
-| Un arrêt reste à 999                                                         | Aucun passage dans les 16 prochaines heures, ou un filtre de lignes qui ne correspond à aucune ligne de l’arrêt.     |
-| La scène « Passage imminent » ne part pas                                    | Le bus n’était pas suivi en direct (**~**), ou c’est une station de métro léger : voyez **Passages pris en compte**. |
+| Message ou symptôme                                                          | Que faire                                                                                                                                                                                          |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| « indiquez l’adresse de votre maison »                                       | _Paramètres → Maisons_ : placez la maison sur la carte, puis enregistrez à nouveau la configuration.                                                                                               |
+| « Gladys n’a pas partagé la position de votre maison »                       | Réinstallez l’intégration en acceptant l’accès à la position, ou tapez des numéros d’arrêt.                                                                                                        |
+| Rien dans l’onglet Découverte                                                | Lisez le message de la page de configuration : il dit ce qui manque.                                                                                                                               |
+| « L’arrêt … n’est pas dans la liste des arrêts St. Louis »                   | Vérifiez le numéro. Un arrêt tout neuf arrive avec la version suivante de l’intégration.                                                                                                           |
+| « St. Louis a mal répondu ces derniers temps : prochain essai dans … »       | Rien à faire : l’intégration réessaie seule à ce moment ; les appareils affichent 999 / `Inconnu`.                                                                                                 |
+| « Le flux de données ouvertes de St. Louis a disparu »                       | L’agence a retiré ou déplacé le flux : surveillez les mises à jour de cette intégration.                                                                                                           |
+| « Le serveur de données ouvertes de St. Louis refuse le flux »               | L’agence a restreint l’accès au flux : surveillez les mises à jour de cette intégration.                                                                                                           |
+| « Numéros de ligne … pas encore connus (nouveau service) »                   | Un changement de service : rien à faire, c’est réglé en général en moins d’une heure.                                                                                                              |
+| « … n’est plus mis à jour depuis … min »                                     | Le flux de l’agence est arrêté : rien à faire, les appareils reviennent avec lui.                                                                                                                  |
+| « (liste incomplète) », « Le service d’horaires (Transitous) ne répond pas » | Rien à faire : les bus suivis restent affichés. Les horaires sont redemandés après 5 minutes, puis de moins en moins souvent tant que la panne dure (6 heures au plus), même après un redémarrage. |
+| Un arrêt reste à 999                                                         | Aucun passage dans les 16 prochaines heures, ou un filtre de lignes qui ne correspond à aucune ligne de l’arrêt.                                                                                   |
+| La scène « Passage imminent » ne part pas                                    | Le bus n’était pas suivi en direct (**~**), ou c’est une station de métro léger : voyez **Passages pris en compte**. Ou la **Ligne** n’est pas écrite comme sur le tableau (`12X`, pas `12x`).     |
 
 ## Vie privée, données et licences
 

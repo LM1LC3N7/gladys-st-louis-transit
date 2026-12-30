@@ -190,6 +190,28 @@ test('start reads the pauses and starts the route table, then connects', async (
   assert.equal(gladys.connects, 1);
 });
 
+test('r4 minor 6: the logs count the devices published, without the names of the stops', async () => {
+  const gladys = wiredGladys();
+  const logged = [];
+  const keep = (...parts) => logged.push(parts.join(' '));
+  stubFetch({ '/v5/stoptimes': { status: 503, body: '' } });
+  createApp({
+    gladys,
+    logger: { info: keep, warn: keep, error: keep, debug: keep },
+    pauses: pauses(),
+    timers: manualTimers(),
+    routeTable: idleRouteTable(),
+  });
+  await gladys.handlers.scan();
+  const names = gladys.discovered.at(-1).map((device) => device.name);
+  assert.ok(
+    names.some((name) => name.includes('Central West End')),
+    'near the house',
+  );
+  assert.ok(logged.includes(`Publishing ${names.length} device(s)`), logged.join('\n'));
+  for (const name of names) assert.ok(!logged.join('\n').includes(name), name);
+});
+
 test('the shutdown handler hands back the pauses save', async () => {
   const gladys = wiredGladys();
   const store = pauses();

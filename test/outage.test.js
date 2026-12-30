@@ -9,7 +9,7 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createFakeGladys } from './helpers/fakeGladys.js';
 import { restoreFetch, stubFetch } from './helpers/stubFetch.js';
-import { alertsFeed, lineAlert } from './helpers/fixtures.js';
+import { alertsFeed, lineAlert, stopTimesPayload } from './helpers/fixtures.js';
 import { encodeFeed } from './helpers/gtfsRealtimeEncoder.js';
 import { normalizeConfig } from '../src/config.js';
 import { pollDevice } from '../src/devices/index.js';
@@ -28,7 +28,7 @@ import { NO_DATA_SUMMARY, NO_DEPARTURE_MINUTES } from '../src/devices/stop.js';
 import { clearSceneMemory } from '../src/scenes/triggers.js';
 import { clearRealtimeCache, RealtimeApiError } from '../src/api/realtime.js';
 import { GtfsRealtimeDecodeError } from '../src/api/gtfsRealtime.js';
-import { clearPauses } from '../src/api/http.js';
+import { clearPauses, pausedFor } from '../src/api/http.js';
 import {
   clearLineStatusMemory,
   fetchLineStatus,
@@ -36,7 +36,8 @@ import {
   STALE_ALERTS_SECONDS,
 } from '../src/api/lines.js';
 import { describeStatus } from '../src/status.js';
-import { clearTransitousCache } from '../src/api/transitous.js';
+import { refreshCreatedDevices } from '../src/devices/refreshLoop.js';
+import { clearTransitousCache, TRANSITOUS_API_URL } from '../src/api/transitous.js';
 import { NETWORK } from '../src/network.js';
 
 const TRIPS = new URL(NETWORK.realtime.tripUpdatesUrl).pathname;
@@ -349,4 +350,85 @@ test('a line outage drops the scene memory: no event across the hole', async () 
   assert.equal(await poll(gladys, LINES_ID), 'ok');
   assert.equal(lastText(gladys, `${LINES_ID}:line_red_status`), 'Normal');
   assert.deepEqual(gladys.sceneEvents, []);
+});
+
+test('r4 I1: Transitous down for one round of five stops costs them one minute, not a quarter of an hour', async (t) => {
+  const codes = ['10634', '4088', '14496', '7852', '16089'];
+  const TIMETABLES = `${TRANSITOUS_API_URL}/v5/stoptimes`;
+  const gladys = createdGladys();
+  gladys.devices = codes.map((code) => ({
+    external_id: `transit-stop:${code}`,
+    name: code,
+    params: [
+      { name: 'stop_code', value: code },
+      { name: 'routes', value: '' },
+    ],
+  }));
+  // One clock for the timetables, the poll schedule and the pauses.
+  let elapsed = 0;
+  const [mono, wall] = [performance.now(), Date.now()];
+  t.mock.method(performance, 'now', () => mono + elapsed);
+  t.mock.method(Date, 'now', () => wall + elapsed);
+  clearPauses();
+  t.after(() => clearPauses());
+
+  // The timetables are answered when told, all the others at once.
+  let asked = [];
+  globalThis.fetch = async (url) => {
+    if (!String(url).startsWith(TIMETABLES)) {
+      return new Response(
+        encodeFeed({
+          timestamp: Math.floor(Date.now() / 1000),
+          entities: [
+            { id: 'x', tripUpdate: { trip: { tripId: 'elsewhere' }, stopTimeUpdates: [] } },
+          ],
+        }),
+      );
+    }
+    const stopId = new URL(url).searchParams.get('stopId').slice(NETWORK.transitousPrefix.length);
+    return new Promise((resolve) => {
+      asked.push((up) =>
+        resolve(
+          up
+            ? new Response(
+                JSON.stringify(
+                  stopTimesPayload(
+                    Date.now(),
+                    Array.from({ length: 60 }, (_, i) => ({ minutes: 5 + 5 * i, stopId })),
+                  ),
+                ),
+              )
+            : new Response('', { status: 503 }),
+        ),
+      );
+    });
+  };
+  /** One tick of the loop; how many timetables were asked. */
+  const tick = async (up) => {
+    let count = 0;
+    let done = false;
+    const round = refreshCreatedDevices(gladys, config).finally(() => (done = true));
+    // Down, the answers come once every stop was asked: requests on their way together.
+    for (let turns = 0; turns < 200 && !(done && asked.length === 0); turns += 1) {
+      if (up || done) {
+        count += asked.length;
+        const answers = asked;
+        asked = [];
+        for (const answer of answers) answer(up);
+      }
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    await round;
+    await new Promise((resolve) => setImmediate(resolve));
+    return count;
+  };
+
+  assert.equal(await tick(true), 5);
+  elapsed += 31 * 60_000;
+  assert.equal(await tick(false), 5, 'the five are asked again together');
+  assert.equal(Math.round(pausedFor(TIMETABLES)), 60_000);
+  // Five minutes later (and a second: the clock has decimals), Transitous is back.
+  elapsed += 5 * 60_000 + 1000;
+  assert.equal(await tick(true), 5);
+  assert.equal(pausedFor(TIMETABLES), 0);
 });

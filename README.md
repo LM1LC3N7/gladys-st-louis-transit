@@ -70,7 +70,8 @@ Requires Gladys **5.3.0** or later.
   (`StlRealTimeAlerts.pb`) every 2 minutes. They carry neither effect nor
   severity: an alert naming a line is a notice, a disruption only when its
   words say plainly that the trains do not run now; in doubt, a notice. An
-  elevator alert is left out when it names neither the trains nor a line. A header older
+  elevator alert is left out when it names neither the trains nor a line, and tells
+  of no delay, no stop skipped, no station closed. A header older
   than 10 minutes makes every line `Unknown`, with the cause as its message (a
   failed read from the third in a row).
 - **Stopped feed**: a TripUpdates header over 10 minutes old, missing or in

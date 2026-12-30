@@ -16,6 +16,8 @@ import {
   PAUSE_MIN_MS,
   pausedFor,
   pauseFor,
+  recordGone,
+  recordHealthy,
   readBody,
   readBodyText,
   request,
@@ -42,8 +44,11 @@ import {
 import { encodeFeed } from './helpers/gtfsRealtimeEncoder.js';
 import { normalizeConfig } from '../src/config.js';
 import { NETWORK } from '../src/network.js';
+import { TRANSITOUS_API_URL } from '../src/api/transitous.js';
 
 const TRIPS = NETWORK.realtime.tripUpdatesUrl;
+/** Every stop asks Transitous under this one address. */
+const TIMETABLES = `${TRANSITOUS_API_URL}/v5/stoptimes`;
 const ALERTS = NETWORK.realtime.alertsUrl;
 
 /** A clock that only moves when told: monotonic and wall apart. */
@@ -367,6 +372,82 @@ test('a gone pause survives a restart with its count: the next one keeps growing
   clock.advance(pausedFor(TRIPS));
   await goneRead(config);
   assert.equal(pausedFor(TRIPS), 60 * MIN);
+
+  // Restored again, then a feed served: lifted.
+  await stopPauses();
+  await resetPauseStore();
+  await loadPauses();
+  assert.equal(pausedFor(TRIPS), 60 * MIN);
+  clock.advance(60 * MIN);
+  stubFetch({ '/StlRealTimeTrips': 'ok' });
+  await readBody(await request(TRIPS));
+  restoreFetch();
+  stubFetch({ '/StlRealTimeTrips': { status: 503, body: '' } });
+  await request(TRIPS);
+  assert.equal(pausedFor(TRIPS), PAUSE_MIN_MS);
+});
+
+test('a feed gone neither shortens a pause asked for, nor hides a failure from /data', async (t) => {
+  await dataDir(t);
+  await loadPauses();
+  const answers = [];
+  globalThis.fetch = () => new Promise((resolve) => answers.push(resolve));
+  const [first, second] = [request(TRIPS), request(TRIPS)];
+  answers[0](new Response('', { status: 429, headers: { 'Retry-After': '3600' } }));
+  await first;
+  for (let read = 0; read < 3; read += 1) recordGone(TRIPS, 'gone');
+  assert.equal(pausedFor(TRIPS), 60 * MIN);
+  // Its own pause is lifted by a feed served to a later request only.
+  answers[1](new Response('ok'));
+  await second;
+  assert.equal(pausedFor(TRIPS), 60 * MIN);
+  clock.advance(60 * MIN);
+  const third = request(TRIPS);
+  answers[2](new Response('ok'));
+  await third;
+  assert.equal(pausedFor(TRIPS), 0);
+
+  // A failure on its way when the feed is found gone: still a pause after a restart.
+  const late = request(TRIPS);
+  recordGone(TRIPS, 'gone');
+  answers[3](new Response('', { status: 503 }));
+  await late;
+  assert.equal(pausedFor(TRIPS), 10 * MIN);
+  await stopPauses();
+  await resetPauseStore();
+  await loadPauses();
+  assert.equal(pausedFor(TRIPS), 10 * MIN);
+});
+
+test('a feed served after a gone pause lifts it and its count, restarted or not', async (t) => {
+  await dataDir(t);
+  let answer;
+  globalThis.fetch = async () => answer();
+  for (const restarted of [false, true]) {
+    await loadPauses();
+    // The feed is found gone while a 503 is already counted.
+    answer = () => new Response('', { status: 503 });
+    await request(TRIPS);
+    for (let read = 0; read < 3; read += 1) recordGone(TRIPS, 'gone');
+    assert.equal(pausedFor(TRIPS), 5 * MIN);
+    if (restarted) {
+      await stopPauses();
+      await resetPauseStore();
+      await loadPauses();
+      assert.equal(pausedFor(TRIPS), 5 * MIN);
+    }
+    clock.advance(5 * MIN);
+    answer = () => new Response('ok');
+    await request(TRIPS);
+    recordHealthy(TRIPS);
+    // The next failure is the first one again.
+    answer = () => new Response('', { status: 503 });
+    await request(TRIPS);
+    assert.equal(pausedFor(TRIPS), PAUSE_MIN_MS);
+    await stopPauses();
+    await resetPauseStore();
+    clock.advance(PAUSE_MIN_MS);
+  }
 });
 
 test('a pause survives a restart, dated on the wall clock', async (t) => {
@@ -388,6 +469,36 @@ test('a pause survives a restart, dated on the wall clock', async (t) => {
   assert.equal(pausedFor(TRIPS), 360_000);
   // Not a secret, not a URL with a query: only the source path.
   assert.doesNotMatch(JSON.stringify(saved), /\?/);
+});
+
+test('after a restart, a failure still doubles the pause, a good answer lifts it and its count', async (t) => {
+  await dataDir(t);
+  let down = true;
+  stubFetch({ '/v5/stoptimes': () => (down ? { status: 503, body: '' } : 'ok') });
+  for (const [again, minutes] of [
+    [true, 2],
+    [false, 1],
+  ]) {
+    await loadPauses();
+    down = true;
+    await request(TIMETABLES);
+    await stopPauses();
+    await resetPauseStore();
+    await loadPauses();
+    assert.equal(pausedFor(TIMETABLES), PAUSE_MIN_MS);
+    clock.advance(PAUSE_MIN_MS);
+    down = again;
+    await request(TIMETABLES);
+    if (!again) {
+      assert.equal(pausedFor(TIMETABLES), 0);
+      down = true;
+      await request(TIMETABLES);
+    }
+    assert.equal(pausedFor(TIMETABLES), minutes * PAUSE_MIN_MS);
+    await stopPauses();
+    await resetPauseStore();
+    clock.advance(minutes * PAUSE_MIN_MS);
+  }
 });
 
 test('a saved pause past its longest end, or malformed, is dropped', async (t) => {
@@ -507,4 +618,92 @@ test('an oversized body is not a failure of the source: no pause', async () => {
   stubFetch({ '/StlRealTimeTrips': new Uint8Array(32) });
   await assert.rejects(readBody(await request(TRIPS), 8), ResponseTooLargeError);
   assert.equal(pausedFor(TRIPS), 0);
+});
+
+// --- Requests in flight together ------------------------------------------------
+
+/** A `fetch` that answers when told: `waiting[i](answer)`, an Error rejects. */
+function heldFetch() {
+  const waiting = [];
+  globalThis.fetch = () =>
+    new Promise((resolve, reject) => {
+      waiting.push((answer) => (answer instanceof Error ? reject(answer) : resolve(answer)));
+    });
+  return waiting;
+}
+
+const refused = (status, retryAfter) => () =>
+  new Response('', { status, headers: retryAfter ? { 'Retry-After': retryAfter } : {} });
+const cutBody = () =>
+  new Response(
+    new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1, 2]));
+        controller.error(new Error('reset'));
+      },
+    }),
+  );
+/** Send `count` requests at once, answer them one after the other, read the bodies. */
+async function salvo(url, count, answer) {
+  const waiting = heldFetch();
+  const reads = Promise.allSettled(
+    Array.from({ length: count }, () => request(url).then(readBody)),
+  );
+  for (const settle of waiting) {
+    settle(answer());
+    // Each answer is dealt with before the next one comes.
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  await reads;
+  return waiting.length;
+}
+
+test('requests in flight together that fail together are one failure, and the pause still grows', async () => {
+  const failures = {
+    'a 503': refused(503),
+    'a 429': refused(429),
+    'no answer': () => new TypeError('fetch failed'),
+    'a body cut': cutBody,
+  };
+  for (const [what, answer] of Object.entries(failures)) {
+    clearPauses();
+    for (const count of [1, 5, 10]) {
+      clearPauses();
+      // A source really down: every round of requests doubles the pause, once.
+      for (const minutes of [1, 2, 4, 8]) {
+        assert.equal(await salvo(TIMETABLES, count, answer), count);
+        assert.equal(pausedFor(TIMETABLES), minutes * 60_000, `${what}, ${count} at once`);
+        clock.advance(pausedFor(TIMETABLES));
+      }
+    }
+  }
+});
+
+test('a pause asked for is neither lifted nor shortened by the requests already on their way', async () => {
+  for (const late of [
+    () => new Response('ok'),
+    refused(503),
+    refused(429, '10'),
+    () => new TypeError('fetch failed'),
+    cutBody,
+  ]) {
+    clearPauses();
+    const waiting = heldFetch();
+    const first = request(TIMETABLES);
+    const second = Promise.allSettled([request(TIMETABLES).then(readBody)]);
+    waiting[0](refused(429, '3600')());
+    await first;
+    clock.advance(1_000);
+    waiting[1](late());
+    await second;
+    assert.equal(pausedFor(TIMETABLES), 3_599_000);
+    // An answer to a request sent after the pause lifts it.
+    clock.advance(3_599_000);
+    const third = request(TIMETABLES).then(readBody);
+    waiting[2](new Response('ok'));
+    await third;
+    assert.equal(pausedFor(TIMETABLES), 0);
+    await assert.rejects(Promise.all([request(TIMETABLES), waiting[3](new Error('down'))]));
+    assert.equal(pausedFor(TIMETABLES), PAUSE_MIN_MS, 'counted again from one');
+  }
 });

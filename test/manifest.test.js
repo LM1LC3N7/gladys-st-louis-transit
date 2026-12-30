@@ -536,3 +536,48 @@ test("no displayed name carries the agency's brand (its terms allow no trademark
   assert.match(NETWORK.attribution.en, /^Data: Bi-State Development Agency .*as is\.$/);
   assert.match(NETWORK.attribution.fr, /^Données : Bi-State Development Agency .*en l’état\.$/);
 });
+
+// --- Review r4 -------------------------------------------------------------------
+
+const docOf = (lang) => readFile(new URL(`../docs/${lang}.md`, import.meta.url), 'utf8');
+
+test('r4 minor 4: the route of the trigger is said to be written as on the board', async () => {
+  const trigger = manifest.scene_triggers.find(
+    ({ key }) => key === SCENE_TRIGGERS.DEPARTURE_APPROACHING,
+  );
+  const route = trigger.fields.find(({ key }) => key === 'route');
+  // The core compares the two texts as they are.
+  assert.match(route.description.en, /capitals included: .*“Red Line”/);
+  assert.match(route.description.fr, /majuscules comprises : .*« Red Line »/);
+  assert.match(await docOf('en'), /"red line" or "12x" never starts the scene/);
+  assert.match(await docOf('fr'), /« red line » ou « 12x » ne lance jamais la scène/);
+});
+
+test('r4 minor 5: the filtered stop of the configuration is the example of the docs', async () => {
+  const stops = manifest.config_schema.find(({ key }) => key === 'stops');
+  for (const lang of ['en', 'fr']) {
+    const doc = await docOf(lang);
+    for (const text of [stops.description[lang], stops.placeholder[lang]]) {
+      const [example] = /\d+@[^:]+/.exec(text);
+      assert.ok(doc.includes(`| \`${example}\``), `${example} in docs/${lang}.md`);
+    }
+  }
+});
+
+test('r4 minor 8: the troubleshooting tables have the same rows in both languages', async () => {
+  const rows = async (lang, title) =>
+    (await docOf(lang))
+      .split(`\n## ${title}\n`)[1]
+      .split('\n## ')[0]
+      .split('\n')
+      .filter((line) => line.startsWith('| ')).length;
+  assert.equal(await rows('en', 'Troubleshooting'), await rows('fr', 'Dépannage'));
+  const refused = [/open data server refuses the feed/, /données ouvertes de .* refuse le flux/];
+  assert.match(await docOf('en'), refused[0]);
+  assert.match(await docOf('fr'), refused[1]);
+});
+
+test('r4 I1: the docs do not promise a timetable asked every 5 minutes during a failure', async () => {
+  assert.doesNotMatch(await docOf('en'), /asked again every 5 minutes/);
+  assert.doesNotMatch(await docOf('fr'), /redemandés toutes les 5 minutes/);
+});

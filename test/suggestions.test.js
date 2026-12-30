@@ -55,6 +55,22 @@ test('the closest stops are suggested, named the way people know them', async ()
   assert.ok(names.every((name) => name.startsWith('St. Louis – ')));
 });
 
+test('r4 minor 6: the logs say neither the name of the house nor the stops around it', async (t) => {
+  stubFetch(routes());
+  const gladys = createFakeGladys();
+  gladys.houses[0].name = 'Chez Camille';
+  const logged = [];
+  for (const level of ['log', 'error']) {
+    t.mock.method(console, level, (...parts) => logged.push(parts.join(' ')));
+  }
+  const found = await refreshSuggestions(gladys, normalizeConfig({ nearby_stops: 3 }));
+  assert.equal(found.stops.length, 3);
+  assert.ok(logged.some((line) => line.includes('Near the house: 3 stop(s)')));
+  for (const secret of ['Camille', ...found.stops.map((stop) => stop.label.split(' (')[0])]) {
+    assert.ok(!logged.join('\n').includes(secret), secret);
+  }
+});
+
 test('no located house, no permission, nothing wanted: each has its own status', async () => {
   stubFetch(routes());
   const gladys = createFakeGladys();

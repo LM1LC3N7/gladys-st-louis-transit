@@ -65,7 +65,7 @@ export function clearSuggestions() {
  * documentation says which.
  *
  * @param {object} gladys
- * @returns {Promise<{ lat: number, lon: number, name: string } | null | undefined>}
+ * @returns {Promise<{ lat: number, lon: number } | null | undefined>}
  *   null when no house is located, undefined when Gladys refused to tell
  */
 async function homeLocation(gladys) {
@@ -81,7 +81,7 @@ async function homeLocation(gladys) {
   const house = (Array.isArray(houses) ? houses : []).find(
     (candidate) => Number.isFinite(candidate?.latitude) && Number.isFinite(candidate?.longitude),
   );
-  return house ? { lat: house.latitude, lon: house.longitude, name: house.name } : null;
+  return house ? { lat: house.latitude, lon: house.longitude } : null;
 }
 
 /**
@@ -199,8 +199,9 @@ export async function refreshSuggestions(gladys, config) {
   if (failures > 0 && next.stops.length === 0 && next.bikeStations.length === 0) {
     next.status = 'failed';
   }
+  // Neither its name nor the stops around it: the logs are read by others.
   logger.info(
-    `Near ${home.name ?? 'the house'}: ${next.stops.length} stop(s), ` +
+    `Near the house: ${next.stops.length} stop(s), ` +
       `${next.bikeStations.length} bike station(s) suggested`,
   );
   suggestions = next;

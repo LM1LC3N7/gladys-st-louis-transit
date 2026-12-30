@@ -212,6 +212,8 @@ function departureCrossings(runs, departures, now) {
     run.seenAt = now;
     run.tracked ||= departure.realtime;
     if (run.tracked && !departure.realtime) continue;
+    // Its time is past: nothing to announce any more, however far it was before.
+    if (departure.gone) continue;
     const answersTo = departure.realtime ? [TRACKING.LIVE, TRACKING.ALL] : [TRACKING.ALL];
     for (const threshold of DEPARTURE_THRESHOLDS) {
       if (departure.minutes > threshold) {
@@ -226,7 +228,6 @@ function departureCrossings(runs, departures, now) {
         crossings.push({ departure, threshold, tracking, refused: () => run.refused.add(mark) });
       }
     }
-    if (departure.gone) continue;
     // "10 minutes" is not worth saying any more once "3 minutes" is true.
     const lowest = DEPARTURE_THRESHOLDS.find((threshold) => departure.minutes <= threshold);
     for (const tracking of answersTo) {

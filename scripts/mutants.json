@@ -32,7 +32,7 @@
   {
     "name": "a success does not lift the pause",
     "file": "src/api/http.js",
-    "from": "    recordSuccess(key);\n",
+    "from": "    recordSuccess(key, sentAt);\n",
     "to": "\n"
   },
   {
@@ -68,8 +68,8 @@
   {
     "name": "restored pause on the wall clock",
     "file": "src/api/http.js",
-    "from": "pauses.set(key, { until: monoNow + left, failures })",
-    "to": "pauses.set(key, { until: left, failures })"
+    "from": "pauses.set(key, { until: monoNow + left, failures, order: 0 })",
+    "to": "pauses.set(key, { until: left, failures, order: 0 })"
   },
   {
     "name": "a pause decided on the wall clock",
@@ -816,9 +816,9 @@
     "to": "\\\\bno${FILLER} (?:service|trains?|trips|lines?|metrolink|light rail)\\\\b"
   },
   {
-    "name": "a bus service suspended read as the trains",
+    "name": "bus trips cancelled read as the trains",
     "file": "src/network.js",
-    "from": "  '(?<!\\\\b(?:elevators?|escalators?|shuttles?|bus|buses|metrobus|van|customer) )' +\n",
+    "from": "  '(?<!\\\\b(?:elevators?|escalators?|shuttles?|bus|buses|metrobus|van) )' +\n",
     "to": ""
   },
   {
@@ -1568,8 +1568,8 @@
   {
     "name": "r2 M4: \"expect delays\" not read",
     "file": "src/network.js",
-    "from": " || RIDERS_IN_TROUBLE.test(flat);",
-    "to": ";"
+    "from": "(?:delay|single.?track|skip|bypass|",
+    "to": "(?:single.?track|skip|bypass|"
   },
   {
     "name": "r2 M4: the description of an elevator not read",
@@ -1914,12 +1914,6 @@
     "to": "|is|are|has|"
   },
   {
-    "name": "r3 minor 3: Customer Service read as the trains",
-    "file": "src/network.js",
-    "from": "|metrobus|van|customer) )",
-    "to": "|metrobus|van) )"
-  },
-  {
     "name": "r3 minor 3: \"no trains delayed\" read as a stop",
     "file": "src/network.js",
     "from": " || UNTOUCHED.test(now);",
@@ -1966,5 +1960,269 @@
     "file": "src/scenes/triggers.js",
     "from": "refused.get(run)?.delete(",
     "to": "refused.get(run)?.has("
+  },
+  {
+    "name": "r4: I1: requests refused together counted one by one",
+    "file": "src/api/http.js",
+    "from": "(last?.order > sentAt ? 0 : 1)",
+    "to": "1"
+  },
+  {
+    "name": "r4: I1: a second round of failures not counted",
+    "file": "src/api/http.js",
+    "from": "(last?.order > sentAt ? 0 : 1)",
+    "to": "(last ? 0 : 1)"
+  },
+  {
+    "name": "r4: I1: bodies cut together counted one by one",
+    "file": "src/api/http.js",
+    "from": "failuresInARow(bodyFailures.get(key), sentAt)",
+    "to": "(bodyFailures.get(key)?.failures ?? 0) + 1"
+  },
+  {
+    "name": "r4: I1: the bodies cut one after the other not counted",
+    "file": "src/api/http.js",
+    "from": "failuresInARow(bodyFailures.get(key), sentAt)",
+    "to": "1"
+  },
+  {
+    "name": "r4: I1: the place of a cut body forgotten",
+    "file": "src/api/http.js",
+    "from": "bodyFailures.set(key, { failures, order: ++events });",
+    "to": "bodyFailures.set(key, { failures, order: 0 });"
+  },
+  {
+    "name": "r4: I1: a second failure shortens the pause",
+    "file": "src/api/http.js",
+    "from": "Math.max(last?.until ?? 0, clock.monotonic() + ms)",
+    "to": "clock.monotonic() + ms"
+  },
+  {
+    "name": "r4: I1: a good answer already on its way lifts the pause",
+    "file": "src/api/http.js",
+    "from": "if (!(pauses.get(key)?.order < sentAt)) return;",
+    "to": "if (!pauses.has(key)) return;"
+  },
+  {
+    "name": "r4: I1: a restored pause never lifted",
+    "file": "src/api/http.js",
+    "from": "failures, order: 0 });",
+    "to": "failures });"
+  },
+  {
+    "name": "r4: I1: a failure after a restored pause not counted",
+    "file": "src/api/http.js",
+    "from": "failures, order: 0 });",
+    "to": "failures, order: Infinity });"
+  },
+  {
+    "name": "r4: I1: a feed gone shortens the pause a 429 asked for",
+    "file": "src/api/http.js",
+    "from": "until: Math.max(pauses.get(key)?.until ?? 0, clock.monotonic() + ms),",
+    "to": "until: clock.monotonic() + ms,"
+  },
+  {
+    "name": "r4: I1: the pause of a feed gone never lifted",
+    "file": "src/api/http.js",
+    "from": "      order: ++events,\n",
+    "to": "\n"
+  },
+  {
+    "name": "r4: I1: the pause of a feed gone lifted by an answer on its way",
+    "file": "src/api/http.js",
+    "from": "      order: ++events,\n",
+    "to": "      order: 0,\n"
+  },
+  {
+    "name": "r4: I1: a failure during a gone pause lost by a restart",
+    "file": "src/api/http.js",
+    "from": "atLeast = 1)",
+    "to": "atLeast = 0)"
+  },
+  {
+    "name": "r4: I1: the restored pause of a feed gone never lifted",
+    "file": "src/api/http.js",
+    "from": "failures, order: 0, gone })",
+    "to": "failures, gone })"
+  },
+  {
+    "name": "r4: minor 2: a single track not read",
+    "file": "src/network.js",
+    "from": "(?:delay|single.?track|skip|bypass|not (?:be )?(?:stop|serv))",
+    "to": "(?:delay|skip|bypass|not (?:be )?(?:stop|serv))"
+  },
+  {
+    "name": "r4: minor 2: a stop skipped not read",
+    "file": "src/network.js",
+    "from": "(?:delay|single.?track|skip|bypass|not (?:be )?(?:stop|serv))",
+    "to": "(?:delay|single.?track|bypass|not (?:be )?(?:stop|serv))"
+  },
+  {
+    "name": "r4: minor 2: a stop bypassed not read",
+    "file": "src/network.js",
+    "from": "(?:delay|single.?track|skip|bypass|not (?:be )?(?:stop|serv))",
+    "to": "(?:delay|single.?track|skip|not (?:be )?(?:stop|serv))"
+  },
+  {
+    "name": "r4: minor 2: \"will not stop\" not read",
+    "file": "src/network.js",
+    "from": "(?:delay|single.?track|skip|bypass|not (?:be )?(?:stop|serv))",
+    "to": "(?:delay|single.?track|skip|bypass|not (?:be )?(?:serv))"
+  },
+  {
+    "name": "r4: minor 2: \"will not be served\" not read",
+    "file": "src/network.js",
+    "from": "(?:delay|single.?track|skip|bypass|not (?:be )?(?:stop|serv))",
+    "to": "(?:delay|single.?track|skip|bypass|not (?:be )?(?:stop))"
+  },
+  {
+    "name": "r4: minor 2: \"not be\" not read",
+    "file": "src/network.js",
+    "from": "(?:delay|single.?track|skip|bypass|not (?:be )?(?:stop|serv))",
+    "to": "(?:delay|single.?track|skip|bypass|not (?:stop|serv))"
+  },
+  {
+    "name": "r4: minor 2: \"closed\" not read",
+    "file": "src/network.js",
+    "from": "\\bclos(?:ed|es|ing|ures?)\\b",
+    "to": "\\bclos(?:es|ing|ures?)\\b"
+  },
+  {
+    "name": "r4: minor 2: \"closes\" not read",
+    "file": "src/network.js",
+    "from": "\\bclos(?:ed|es|ing|ures?)\\b",
+    "to": "\\bclos(?:ed|ing|ures?)\\b"
+  },
+  {
+    "name": "r4: minor 2: \"closing\" not read",
+    "file": "src/network.js",
+    "from": "\\bclos(?:ed|es|ing|ures?)\\b",
+    "to": "\\bclos(?:ed|es|ures?)\\b"
+  },
+  {
+    "name": "r4: minor 2: \"closure\" not read",
+    "file": "src/network.js",
+    "from": "\\bclos(?:ed|es|ing|ures?)\\b",
+    "to": "\\bclos(?:ed|es|ing)\\b"
+  },
+  {
+    "name": "r4: minor 2: \"closest\" read as a closing",
+    "file": "src/network.js",
+    "from": "\\bclos(?:ed|es|ing|ures?)\\b",
+    "to": "\\bclos"
+  },
+  {
+    "name": "r4: minor 2: a station closed not read",
+    "file": "src/network.js",
+    "from": "\\b(?:station|platform|stop)s?\\b/i;",
+    "to": "\\b(?:platform|stop)s?\\b/i;"
+  },
+  {
+    "name": "r4: minor 2: a platform closed not read",
+    "file": "src/network.js",
+    "from": "\\b(?:station|platform|stop)s?\\b/i;",
+    "to": "\\b(?:station|stop)s?\\b/i;"
+  },
+  {
+    "name": "r4: minor 2: a stop closed not read",
+    "file": "src/network.js",
+    "from": "\\b(?:station|platform|stop)s?\\b/i;",
+    "to": "\\b(?:station|platform)s?\\b/i;"
+  },
+  {
+    "name": "r4: minor 2: anything closed read as the station",
+    "file": "src/network.js",
+    "from": " && PLACE_OF_TRAINS.test(flat)",
+    "to": ""
+  },
+  {
+    "name": "r4: minor 2: the elevator closed read as its station",
+    "file": "src/network.js",
+    "from": "CLOSING.test(flat.replace(ELEVATOR_CLOSED, ' '))",
+    "to": "CLOSING.test(flat)"
+  },
+  {
+    "name": "r4: minor 2: the escalators closed read as their station",
+    "file": "src/network.js",
+    "from": "\\b(?:elevator|escalator)s?(?: (?:is|are|has|have|been|will|be))* closed\\b",
+    "to": "\\b(?:elevator)s?(?: (?:is|are|has|have|been|will|be))* closed\\b"
+  },
+  {
+    "name": "r4: minor 2: \"the elevator is closed\" read as its station",
+    "file": "src/network.js",
+    "from": "\\b(?:elevator|escalator)s?(?: (?:is|are|has|have|been|will|be))* closed\\b",
+    "to": "\\b(?:elevator|escalator)s? closed\\b"
+  },
+  {
+    "name": "r4: minor 7: another service read as the trains",
+    "file": "src/network.js",
+    "from": "trips|${SERVICE}|",
+    "to": "trips|service|"
+  },
+  {
+    "name": "r4: minor 7: \"Metro service\" not read",
+    "file": "src/network.js",
+    "from": "${PLAIN_WORDS}|metro|",
+    "to": "${PLAIN_WORDS}|"
+  },
+  {
+    "name": "r4: minor 7: \"Eastbound service\" not read",
+    "file": "src/network.js",
+    "from": "(?:east|west)bound",
+    "to": "(?:west)bound"
+  },
+  {
+    "name": "r4: minor 7: \"Westbound service\" not read",
+    "file": "src/network.js",
+    "from": "(?:east|west)bound",
+    "to": "(?:east)bound"
+  },
+  {
+    "name": "r4: minor 3: the marks of a bus already gone start scenes",
+    "file": "src/scenes/triggers.js",
+    "from": "    if (departure.gone) continue;\n",
+    "to": "    if (departure.gone && !run.above.size) continue;\n"
+  },
+  {
+    "name": "r4: minor 4: the capitals of the route not told",
+    "file": "gladys-assistant-integration.json",
+    "from": "capitals included: “70”",
+    "to": "“70”"
+  },
+  {
+    "name": "r4: minor 4: the capitals of the route not told in the docs",
+    "file": "docs/fr.md",
+    "from": "« red line » ou « 12x » ne lance jamais la scène",
+    "to": "La casse compte"
+  },
+  {
+    "name": "r4: minor 5: an example the stop does not have",
+    "file": "gladys-assistant-integration.json",
+    "from": "\"en\": \"249, 4088@70:Bus to work\"",
+    "to": "\"en\": \"249, 14496@70:Bus to work\""
+  },
+  {
+    "name": "r4: minor 6: the name of the house in the logs",
+    "file": "src/devices/suggestions.js",
+    "from": "`Near the house: ",
+    "to": "`Near ${gladys.houses?.[0]?.name}: "
+  },
+  {
+    "name": "r4: minor 6: the names of the stops near the house in the logs",
+    "file": "src/app.js",
+    "from": "`Publishing ${devices.length} device(s)`",
+    "to": "`Publishing ${devices.length} device(s): ${devices.map((device) => device.name).join()}`"
+  },
+  {
+    "name": "r4: minor 8: the refused feed missing from the English docs",
+    "file": "docs/en.md",
+    "from": "The St. Louis open data server refuses the feed",
+    "to": "Refused"
+  },
+  {
+    "name": "r4: I1: the docs promise a timetable every 5 minutes",
+    "file": "docs/en.md",
+    "from": "The timetable is asked again after 5 minutes",
+    "to": "The timetable is asked again every 5 minutes"
   }
 ]

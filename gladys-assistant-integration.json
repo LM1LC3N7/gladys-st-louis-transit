@@ -120,13 +120,13 @@
         "fr": "Arrêts"
       },
       "description": {
-        "en": "Stop numbers. Optional route filter after @ and custom name after : — e.g. \"249, 14496@70:Bus to work\".",
-        "fr": "Numéros d’arrêt. Filtre de lignes optionnel après @ et nom personnalisé après : — ex. « 249, 14496@70:Bus du travail »."
+        "en": "Stop numbers. Optional route filter after @ and custom name after : — e.g. \"249, 4088@70:Bus to work\".",
+        "fr": "Numéros d’arrêt. Filtre de lignes optionnel après @ et nom personnalisé après : — ex. « 249, 4088@70:Bus du travail »."
       },
       "required": false,
       "placeholder": {
-        "en": "249, 14496@70:Bus to work",
-        "fr": "249, 14496@70:Bus du travail"
+        "en": "249, 4088@70:Bus to work",
+        "fr": "249, 4088@70:Bus du travail"
       }
     },
     {
@@ -326,6 +326,10 @@
           "label": {
             "en": "Route (empty: any)",
             "fr": "Ligne (vide : toutes)"
+          },
+          "description": {
+            "en": "Exactly as the board writes it, capitals included: “70”, “12X”, “Red Line”. Written otherwise (“red line”), the scene never starts.",
+            "fr": "Exactement comme sur le tableau, majuscules comprises : « 70 », « 12X », « Red Line ». Écrite autrement (« red line »), la scène ne part jamais."
           },
           "placeholder": {
             "en": "1",

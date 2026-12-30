@@ -381,6 +381,76 @@ test('r3 minor 1: an elevator alert naming the trains, the service or a line is 
   }
 });
 
+test('r4 minor 2: an elevator alert telling of a delay, a stop skipped or a closed station is a notice', () => {
+  const { NORMAL, NOTICE } = LINE_STATUS;
+  for (const [expected, descriptions] of [
+    [
+      NOTICE,
+      [
+        'Expect 20 minute delays.',
+        'Delays expected.',
+        'Delays up to 10 minutes.',
+        'Red and Blue will be delayed.',
+        'Single-tracking in effect.',
+        'Single track until noon.',
+        'Red and Blue will skip this stop.',
+        'Red and Blue are bypassing Grand.',
+        'Red and Blue will not stop here.',
+        'Grand will not be served.',
+        'Station will be closed until noon.',
+        'The station has been closed.',
+        'Westbound platform closed.',
+        'This stop is closed.',
+        'Closure of the westbound platform.',
+        'The station closes at 8 PM.',
+        'We are closing the station early.',
+        // Only the elevator maybe: the text shows, nobody waits for nothing.
+        'The elevator is closed and the platform is closed.',
+      ],
+    ],
+    [
+      NORMAL,
+      [
+        'The elevator is closed. Use the ramp of the station.',
+        'The escalators have been closed at Union Station.',
+        'The elevator of the station closest to the platform.',
+        'The east entrance is closed.',
+        'It serves the platform.',
+      ],
+    ],
+  ]) {
+    for (const description of descriptions) {
+      const [red] = tidied([written(['red'], 'Elevator Out of Service', description)]).lines;
+      assert.equal(red.status, expected, description);
+      if (expected === NOTICE) assert.ok(red.message.endsWith(description), red.message);
+    }
+  }
+});
+
+test('r4 minor 7: another service suspended is a notice, not the trains stopped', () => {
+  const { NOTICE, DISRUPTED } = LINE_STATUS;
+  for (const [title, expected] of [
+    ['WiFi service suspended on MetroLink', NOTICE],
+    ['Wi-Fi service suspended', NOTICE],
+    ['Security service suspended', NOTICE],
+    ['MetroLink Call-A-Ride service suspended', NOTICE],
+    ['Due to staffing, the lost and found service is suspended', NOTICE],
+    // Nor the trips of something else.
+    ['Bus trips cancelled', NOTICE],
+    ['Shuttle trips suspended', NOTICE],
+    // The service of the trains.
+    ['Service suspended', DISRUPTED],
+    ['Due to ice, service is suspended', DISRUPTED],
+    ['The train service is suspended', DISRUPTED],
+    ['All service suspended', DISRUPTED],
+    ['Metro service suspended', DISRUPTED],
+    ['Eastbound service suspended at Grand', DISRUPTED],
+    ['Westbound service suspended at Grand', DISRUPTED],
+  ]) {
+    assert.equal(statuses(tidied([written(['red'], title)])).red, expected, title);
+  }
+});
+
 test('an alert without a route that names the trains or both lines is theirs', () => {
   const nameless = (title) => ({ headerText: [{ text: title, language: 'en' }] });
   const { NOTICE, DISRUPTED } = LINE_STATUS;
@@ -486,7 +556,8 @@ test('r2 M4: an elevator title does not hide the trains of the description', () 
     ['Out Of Service', 'Elevator out of service. Trains are not running to Lambert.', NOTICE],
     // Only the elevator.
     ['Elevator Out of Service', 'Union Station, westbound. Use the ramp.', NORMAL],
-    ['Elevator Out of Service', 'We apologize for the delay of the repair.', NORMAL],
+    // A delay, whatever it is of: rather a notice too many (review r4, minor 2).
+    ['Elevator Out of Service', 'We apologize for the delay of the repair.', NOTICE],
     ['Elevator Out of Service', undefined, NORMAL],
   ]) {
     const [red] = tidied([written(['red'], title, description)]).lines;

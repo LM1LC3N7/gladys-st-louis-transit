@@ -165,7 +165,7 @@ as well as the lines (single-tracking, a station closed, a shuttle bus). So:
   says nothing or is about an elevator) says plainly that the trains do not run now: "Red Line service
   suspended", "trains not running", "no service"…;
 - in doubt it stays a **notice**: something else is suspended (works,
-  single-tracking, fare checks), one train is cancelled, only the regular
+  single-tracking, fare checks, the WiFi or another service), one train is cancelled, only the regular
   timetable is suspended, it is for the weekend or at a given hour, or the service
   is back;
 - "tonight" and "this evening" are read with the time in St. Louis: a notice
@@ -173,8 +173,9 @@ as well as the lines (single-tracking, a station closed, a shuttle bus). So:
   operate tonight");
 - when the text names one line only, the other gets a notice at most;
 - an alert about an **elevator or an escalator** is left out, unless it names the
-  trains, the service or a line, whatever it says of them, or announces delays or
-  a closed station: then it is a notice too;
+  trains, the service or a line, whatever it says of them, or tells of a delay, a
+  single track, a stop skipped, or a station or platform closed: then it is a
+  notice too, even when only the elevator turns out to be concerned;
 - an alert naming no route counts for both lines when it speaks of the light
   rail, of the trains or of one of its stations; the others are ignored;
 - `Unknown`: the alerts feed is more than 10 minutes old (its message says
@@ -198,6 +199,10 @@ as well as the lines (single-tracking, a station closed, a shuttle bus). So:
     integration or changing its configuration forgets it). If Gladys refuses the
     event, it is sent once more, at the next read, if it still holds: not for a bus
     that has left, got later again, or is already under a lower number of minutes.
+  - A bus that has already left never starts the scene, even when the integration had
+    not read it in between (a bus 6 minutes away, then gone at the next read).
+  - **Route**: write it exactly as the board shows it, capitals included (`70`,
+    `12X`, `Red Line`). "red line" or "12x" never starts the scene.
   - Close to the first stop of a route, a bus is often tracked only when it is
     already under the number of minutes you chose: the scene then starts at that
     moment, if the bus was on the list before, as scheduled, further away.
@@ -219,19 +224,20 @@ as well as the lines (single-tracking, a station closed, a shuttle bus). So:
 
 ## Troubleshooting
 
-| Message or symptom                                                         | What to do                                                                                             |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| "set the address of your house"                                            | _Settings → Houses_: place the house on the map, then save the configuration of the integration again. |
-| "Gladys did not share the location of your house"                          | Reinstall the integration and accept the location access, or type stop numbers.                        |
-| Nothing in the Discover tab                                                | Read the message of the configuration page: it says what is missing.                                   |
-| "Stop … is not in the St. Louis stop list"                                 | Check the number. A brand new stop comes with the next version of the integration.                     |
-| "St. Louis did not answer well lately: next try in …"                      | Nothing to do: the integration tries again by itself at that time; the devices show 999 / `Unknown`.   |
-| "The St. Louis open data feed is gone"                                     | The agency withdrew or moved the feed: watch the updates of this integration.                          |
-| "…route numbers not known yet (new service)"                               | A service change: nothing to do, it usually clears within an hour.                                     |
-| "…has not been updated for … min"                                          | The agency's feed has stopped: nothing to do, the devices come back with it.                           |
-| "(incomplete list)", "The timetable service (Transitous) is not answering" | Nothing to do: the tracked buses still show, and the timetable is asked again every 5 minutes.         |
-| A stop stays at 999                                                        | No departure in the next 16 hours, or a route filter matching no route of the stop.                    |
-| The "Departure approaching" scene does not start                           | The bus was not tracked live (**~**), or it is a light rail station: see **Departures that count**.    |
+| Message or symptom                                                         | What to do                                                                                                                                                                  |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "set the address of your house"                                            | _Settings → Houses_: place the house on the map, then save the configuration of the integration again.                                                                      |
+| "Gladys did not share the location of your house"                          | Reinstall the integration and accept the location access, or type stop numbers.                                                                                             |
+| Nothing in the Discover tab                                                | Read the message of the configuration page: it says what is missing.                                                                                                        |
+| "Stop … is not in the St. Louis stop list"                                 | Check the number. A brand new stop comes with the next version of the integration.                                                                                          |
+| "St. Louis did not answer well lately: next try in …"                      | Nothing to do: the integration tries again by itself at that time; the devices show 999 / `Unknown`.                                                                        |
+| "The St. Louis open data feed is gone"                                     | The agency withdrew or moved the feed: watch the updates of this integration.                                                                                               |
+| "The St. Louis open data server refuses the feed"                          | The agency restricted the access to the feed: watch the updates of this integration.                                                                                        |
+| "…route numbers not known yet (new service)"                               | A service change: nothing to do, it usually clears within an hour.                                                                                                          |
+| "…has not been updated for … min"                                          | The agency's feed has stopped: nothing to do, the devices come back with it.                                                                                                |
+| "(incomplete list)", "The timetable service (Transitous) is not answering" | Nothing to do: the tracked buses still show. The timetable is asked again after 5 minutes, then ever later while the failure lasts (6 hours at most), also after a restart. |
+| A stop stays at 999                                                        | No departure in the next 16 hours, or a route filter matching no route of the stop.                                                                                         |
+| The "Departure approaching" scene does not start                           | The bus was not tracked live (**~**), or it is a light rail station: see **Departures that count**. Or the **Route** is not written as on the board (`12X`, not `12x`).     |
 
 ## Privacy, data and licences
 

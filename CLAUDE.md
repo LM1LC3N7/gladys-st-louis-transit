@@ -147,7 +147,10 @@ cards.
   the caches.
 - **Politeness** (`src/api/http.js`): every request names the integration;
   a 429, a 5xx or no answer pauses that source (origin + path) for 1 minute
-  doubling to 6 hours, never shorter than `Retry-After` (capped at 6 h);
+  doubling to 6 hours, never shorter than `Retry-After` (capped at 6 h).
+  Requests in flight together that fail together are one failure, and only a
+  request sent after a pause lifts it (`order`, `sentAt`: the stops ask
+  Transitous side by side);
   pauses run on the monotonic clock and are saved in `/data/pauses.json`
   dated on the wall clock; bodies are read up to 8 MB (errors 64 KB). A feed
   "gone" (404, 410, a web page or an error document in its place whatever

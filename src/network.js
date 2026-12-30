@@ -136,12 +136,19 @@ const GENERIC_TITLE =
 
 /** The trains, not one of them: "train" alone is a single run. */
 const TRAINS = 'trains|train(?= (?:service|operations|traffic|lines?)\\b)';
+/** The words that go with the service or the trains without making them another one. */
+const PLAIN_WORDS = `${TRAINS}|service|trips|operations|lines?|red|blue|and|or|&|metrolink|light|rail|is|are|will be|has|have|been|was|now|currently|temporarily|all|a|the`;
+/**
+ * The service of the trains: any other word right before it makes it another one
+ * ("WiFi service", "Security service", "Call-A-Ride service").
+ */
+const SERVICE = `(?<!\\b(?!(?:${PLAIN_WORDS}|metro|(?:east|west)bound)\\b)[\\w'’-]+ )service`;
 /** What the light rail runs, as the subject of a sentence. */
 const SUBJECT =
-  '(?<!\\b(?:elevators?|escalators?|shuttles?|bus|buses|metrobus|van|customer) )' +
-  `\\b(?:metrolink|light rail|rail|${TRAINS}|trips|service|(?:red|blue) lines?|(?:red|blue) (?:and|or|&) (?:red|blue) lines?)\\b`;
+  '(?<!\\b(?:elevators?|escalators?|shuttles?|bus|buses|metrobus|van) )' +
+  `\\b(?:metrolink|light rail|rail|${TRAINS}|trips|${SERVICE}|(?:red|blue) lines?|(?:red|blue) (?:and|or|&) (?:red|blue) lines?)\\b`;
 /** The words allowed between the subject and what happens to it. */
-const FILLER = `(?: (?:${TRAINS}|service|trips|operations|lines?|red|blue|and|or|&|metrolink|light|rail|is|are|will be|has|have|been|was|now|currently|temporarily|all|a|the))*`;
+const FILLER = `(?: (?:${PLAIN_WORDS}))*`;
 /** A place between them: "between Grand and Union Station", nothing else. */
 const OTHER_SUBJECT =
   '(?:construction|works?|tracking|single|enforcement|detours?|maintenance|projects?|events?|shuttles?|bus|buses|elevators?|escalators?|fares?|parking|closures?|schedules?|delays?|changes?|train(?! (?:service|operations|traffic|lines?)\\b))';
@@ -247,8 +254,14 @@ const TRAINS_NAMED = /\b(?:trains?|trips|rail|metrolink|lines?|service)\b/i;
 /** The same words for something else: the elevator's own service, a station. */
 const NOT_THE_TRAINS =
   /\b(?:elevator|escalator|customer|out of|from|not in|be in|back (?:in|to)|return\w* to) service\b|\b(?:metrolink|light rail) (?=(?:elevator|escalator|station|platform)s?\b)/gi;
-/** What riders feel, the trains not named. */
-const RIDERS_IN_TROUBLE = /\b(?:expect(?: \w+)? delays?|stations?(?: is| are)?(?: \w+)? closed)\b/i;
+// Never "Normal" either when it tells of a delay, a stop passed by, or a closing
+// and a station: the words are enough, whatever the sentence.
+const TROUBLE = /\b(?:delay|single.?track|skip|bypass|not (?:be )?(?:stop|serv))/i;
+const CLOSING = /\bclos(?:ed|es|ing|ures?)\b/i;
+const PLACE_OF_TRAINS = /\b(?:station|platform|stop)s?\b/i;
+/** The closing of the elevator itself: "Elevator Closed at Union Station". */
+const ELEVATOR_CLOSED =
+  /\b(?:elevator|escalator)s?(?: (?:is|are|has|have|been|will|be))* closed\b/gi;
 /** Its trains stop there, not on the line: "No trains at this station". */
 const AT_THE_STATION = /\b(?:here|this station|at(?! this (?:time|moment)\b))\b/i;
 
@@ -289,7 +302,9 @@ export function readAlertText(text, now) {
   if (stopped && !said.includes('running')) return 'stopped';
   if (!elevator) return 'other';
   const concerned =
-    TRAINS_NAMED.test(flat.replace(NOT_THE_TRAINS, ' ')) || RIDERS_IN_TROUBLE.test(flat);
+    TRAINS_NAMED.test(flat.replace(NOT_THE_TRAINS, ' ')) ||
+    TROUBLE.test(flat) ||
+    (CLOSING.test(flat.replace(ELEVATOR_CLOSED, ' ')) && PLACE_OF_TRAINS.test(flat));
   return concerned ? 'other' : 'elevator';
 }
 

@@ -39,6 +39,15 @@
   it is tried once more, at the next read, if it is still the lowest mark of a bus
   that has not left. An answer that is lost (`TimeoutError` of the SDK after 15 s,
   connection cut) counts as sent: the scene may have run.
+- **One failure for the requests sent together** (review r4, I1): the timetables of
+  all the stops are asked side by side; each refusal doubled the pause of
+  Transitous, up to 6 hours for ten stops. A failure counts only when its request was
+  sent after the last one counted, never shortens a pause, and a good answer lifts
+  a pause only when its request was sent after it. A source down for 40 min still
+  keeps a pause of up to about as long after its return.
+- **A bus that has left starts nothing** (review r4): the new marks of a jump from 6
+  minutes to "gone" are dropped, like the second tries.
+- **Logs**: neither the name of the house nor the names of the suggested stops.
 - **Terminus**: the last stop of a trip is no departure (the timetable does not
   list it either).
 - **Timetable down**: tracked buses and "incomplete list"; empty = error, not "no
@@ -58,7 +67,12 @@
   (review r2, M1), later the rest of the day or with an hour; "will not operate
   tonight" too, when nothing follows (review r3). An elevator alert is
   the only one left out, and only when it names neither the trains, nor the
-  service, nor a line (review r3): no list of troubles to keep up. It disrupts when
+  service, nor a line (review r3), and has none of a few words anywhere: delay,
+  single track, skip, bypass, not stopping or served, or a closing along with a
+  station, a platform or a stop (review r4). "Elevator at Union Station closed" is
+  then a notice too: rather one too many than a wrong "Normal". The service counts as
+  that of the trains only behind a plain word ("train", "all", "the"…): "WiFi service
+  suspended" is a notice. It disrupts when
   another sentence says that the line, not the station, is stopped. A text naming one line
   gives the other a notice at most. Without a route: both lines when it speaks of
   the light rail or the trains, or a notice when it names one of its stations.
