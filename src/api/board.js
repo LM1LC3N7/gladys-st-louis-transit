@@ -137,6 +137,7 @@ export function timetableDepartures(timetable, feed, tracked, stop, nowSeconds) 
       scheduled,
       time: scheduled,
       minutes,
+      gone: scheduled < nowSeconds,
       delaySeconds: 0,
       realtime: false,
     });
@@ -155,7 +156,8 @@ export function timetableDepartures(timetable, feed, tracked, stop, nowSeconds) 
  *   `source`: 'schedule' for a stop the feed leaves out (the light rail);
  *   `now` dates the countdowns (wall clock), `mono` ages the caches
  * @returns {Promise<{ departures: { route: string, headsign: string, tripId?: string,
- *   date?: string, scheduled: number, time: number, minutes: number, delaySeconds?: number, realtime: boolean }[],
+ *   date?: string, scheduled: number, time: number, minutes: number, gone: boolean,
+ *   delaySeconds?: number, realtime: boolean }[],
  *   incomplete: { en: string, fr: string } | null }>} `incomplete` says why the
  *   list may miss departures
  */

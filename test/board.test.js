@@ -67,6 +67,29 @@ test('I1: a bus not yet departed from its terminus is on the board, as scheduled
   assert.deepEqual([departure.route, departure.headsign], ['70', 'Downtown']);
 });
 
+test('r3 I1: a bus listed a few seconds after its time is marked as gone', async () => {
+  for (const [at, gone] of [
+    [0, false],
+    [1, true],
+  ]) {
+    const timetable = [
+      { minutes: 0, tripId: 'A' },
+      { minutes: 0, tripId: 'B' },
+      { minutes: 300, tripId: 'Z' },
+    ];
+    const board = await boardOf([trip('A', [call(0)])], timetable, { at });
+    assert.deepEqual(
+      board.departures
+        .slice(0, 2)
+        .map((departure) => [departure.minutes, departure.realtime, departure.gone]),
+      [
+        [0, true, gone],
+        [0, false, gone],
+      ],
+    );
+  }
+});
+
 test('a tracked trip shows once, predicted, the others scheduled, soonest first', async () => {
   const board = await boardOf(
     [trip('A', [call(14, { delay: 240 })])],

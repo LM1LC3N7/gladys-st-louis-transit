@@ -222,12 +222,13 @@ test('an elevator never disrupts a line; the trains it delays are a notice', () 
     'Escalator service at Civic Center suspended',
     'Elevator service suspended. Use the other entrance.',
     'MetroLink Elevator Not Operating',
-    'Red Line: elevator out of service at Grand',
     'Elevator Closed at MetroLink Station',
   ]) {
     assert.equal(statuses(tidied([written(['red'], title)])).red, LINE_STATUS.NORMAL, title);
   }
   for (const title of [
+    // It names a line: a notice, whatever it says (review r3).
+    'Red Line: elevator out of service at Grand',
     'Red Line delays due to elevator repair at Grand',
     'Station closed due to elevator fire',
     'Due to elevator fire, Red Line suspended',
@@ -269,10 +270,131 @@ test('r2 M1: "tonight" is now in the evening, and later the rest of the day', ()
     'Red Line suspended tonight, 10pm on',
     'Red Line suspended tonight past midnight',
     'Red Line suspended tonight starting midnight',
-    'Red Line suspended tonight and tomorrow',
+    'Red Line suspended tonight and tomorrow after 10',
   ]) {
     assert.equal(at('2026-12-31T00:30:00Z', title), NOTICE, title);
   }
+});
+
+test('r3 minor 2: "will not operate tonight" is now too, once it is the evening', () => {
+  const at = (iso, title) => statuses(tidied([written(['red'], title)], 'en', Date.parse(iso))).red;
+  const NOON = '2026-12-30T18:00:00Z';
+  const EVENING = '2026-12-31T02:00:00Z'; // 20:00
+  const { NOTICE, DISRUPTED } = LINE_STATUS;
+  for (const title of [
+    'MetroLink will not operate tonight',
+    'Red Line trains will not run this evening',
+    'Red Line service will be suspended tonight',
+    'MetroLink will not operate tonight and tomorrow',
+    'MetroLink will not operate tonight due to flooding',
+    'Red Line suspended tonight and tomorrow',
+    'No MetroLink service tonight and tomorrow due to flooding',
+  ]) {
+    assert.equal(at(NOON, title), NOTICE, title);
+    assert.equal(at(EVENING, title), DISRUPTED, title);
+  }
+  // Not the whole evening, or not surely.
+  for (const title of [
+    'MetroLink will not operate after the game tonight',
+    'MetroLink will not operate tonight after the game',
+    'MetroLink will not operate tonight’s last train',
+    'MetroLink will not operate tonight at 10 PM',
+    'Red Line will be suspended tomorrow and tonight',
+    'Red Line will be suspended Saturday',
+    'Red Line will be suspended',
+  ]) {
+    assert.equal(at(EVENING, title), NOTICE, title);
+  }
+});
+
+test('r3 minor 3: another service, trains not delayed, one station: no disruption', () => {
+  const { NOTICE, DISRUPTED } = LINE_STATUS;
+  for (const title of [
+    'Customer Service closed',
+    'MetroLink Customer Service is closed',
+    'No Red Line trains delayed',
+    'No trains are cancelled',
+    'No Red or Blue Line trains affected',
+  ]) {
+    assert.equal(statuses(tidied([written(['red'], title)])).red, NOTICE, title);
+  }
+  // Of an elevator alert, what stops at a place stops at its station.
+  for (const [description, expected] of [
+    ['No trains at this station.', NOTICE],
+    ['No trains at Grand.', NOTICE],
+    ['No trains stopping here.', NOTICE],
+    ['No trains to this station.', NOTICE],
+    ['No trains stopping at this time.', DISRUPTED],
+    ['Red Line service is suspended.', DISRUPTED],
+  ]) {
+    const [red] = tidied([written(['red'], 'Elevator Out of Service', description)]).lines;
+    assert.equal(red.status, expected, description);
+  }
+  // Two sentences the feed puts on two lines, without a full stop.
+  const two = written(['red'], 'No trains\r\nService suspended');
+  assert.equal(statuses(tidied([two])).red, DISRUPTED);
+});
+
+test('r3 minor 1: an elevator alert naming the trains, the service or a line is a notice', () => {
+  for (const description of [
+    'Trains are holding at Grand.',
+    'Trains cannot stop here.',
+    'Trains won’t stop at Grand.',
+    'Trains running late.',
+    'Limited train service.',
+    'Every train is full.',
+    'Service is limited.',
+    'Some trips take longer.',
+    'Light rail: allow more time.',
+    'The Red Line is slow.',
+    'Both lines are slow.',
+    'MetroLink is slow.',
+  ]) {
+    for (const [title, text] of [
+      ['Elevator Out of Service', description],
+      ['Out Of Service', `Elevator out of service. ${description}`],
+    ]) {
+      const [red] = tidied([written(['red'], title, text)]).lines;
+      assert.equal(red.status, LINE_STATUS.NOTICE, `${title} ${description}`);
+      assert.ok(red.message.endsWith(description), red.message);
+    }
+  }
+  // The same words, for the elevator or its station: the trains run.
+  for (const description of [
+    'The elevator service is suspended.',
+    'The escalator service is suspended.',
+    'The elevator is not in service.',
+    'It will be in service on Friday.',
+    'It was removed from service.',
+    'It will be back in service on Friday.',
+    'It will be back to service on Friday.',
+    'It returns to service on Friday.',
+    'Grand MetroLink Station, westbound.',
+    'The light rail stations have a ramp.',
+    'The MetroLink platform is open.',
+    'The MetroLink elevators are old.',
+    'The MetroLink escalators work.',
+    'Call Customer Service.',
+  ]) {
+    const [red] = tidied([written(['red'], 'Elevator Out of Service', description)]).lines;
+    assert.equal(red.status, LINE_STATUS.NORMAL, description);
+  }
+});
+
+test('an alert without a route that names the trains or both lines is theirs', () => {
+  const nameless = (title) => ({ headerText: [{ text: title, language: 'en' }] });
+  const { NOTICE, DISRUPTED } = LINE_STATUS;
+  for (const [title, status] of [
+    ['Trains are holding at Grand', NOTICE],
+    ['Red and Blue Lines slow today', NOTICE],
+    ['No trains between Delmar and Forest Park', DISRUPTED],
+    ['Red and Blue Lines suspended', DISRUPTED],
+  ]) {
+    assert.deepEqual(statuses(tidied([nameless(title)])), { red: status, blue: status }, title);
+  }
+  // A place of the buses.
+  const crossing = nameless('Reroute: gates down at the train crossing');
+  assert.equal(statuses(tidied([crossing])).red, LINE_STATUS.NORMAL);
 });
 
 test('the hour in St. Louis, daylight saving time included', () => {
@@ -433,6 +555,9 @@ test('the words of an alert are read in bounded time', () => {
     '1 red ',
     'next update ',
     'tonight at 1 ',
+    'no red line is ',
+    'will be tonight due to ',
+    'elevator back to service at ',
   ]) {
     const started = performance.now();
     tidied([written(['red'], piece.repeat(1500), piece.repeat(1500))]);

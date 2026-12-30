@@ -5,6 +5,7 @@
 
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { GladysApiError } from '@gladysassistant/integration-sdk';
 import { fetchBoard } from '../src/api/board.js';
 import { clearRealtimeCache } from '../src/api/realtime.js';
 import { clearTransitousCache } from '../src/api/transitous.js';
@@ -265,7 +266,7 @@ test('an event Gladys refused is sent at the next read; an outage repeats nothin
   const accept = gladys.publishSceneEvent;
   await sent(one(6));
   gladys.publishSceneEvent = async () => {
-    throw new Error('HTTP 503');
+    throw new GladysApiError(503, 'UNAVAILABLE', 'Not now');
   };
   assert.deepEqual(await sent(one(5)), []);
   gladys.publishSceneEvent = accept;
@@ -276,6 +277,26 @@ test('an event Gladys refused is sent at the next read; an outage repeats nothin
   assert.deepEqual(await sent(one(3)), []);
   await sent(one(6));
   assert.deepEqual(await sent(one(3)), ['all:3', 'live:3']);
+});
+
+test('r3 I1: a refused event follows the bus under its new id, then is forgotten', async () => {
+  const { gladys, sent } = follower();
+  const accept = gladys.publishSceneEvent;
+  const refuse = async () => {
+    throw new GladysApiError(503, 'UNAVAILABLE', 'Not now');
+  };
+  await sent(one(6));
+  gladys.publishSceneEvent = refuse;
+  await sent(one(5));
+  gladys.publishSceneEvent = accept;
+  const renamed = { tripId: 'new' };
+  assert.deepEqual(await sent(one(5, renamed)), ['all:5', 'live:5']);
+  // Known under two ids from now on: still one second try.
+  gladys.publishSceneEvent = refuse;
+  await sent(one(3, renamed));
+  gladys.publishSceneEvent = accept;
+  assert.deepEqual(await sent(one(3, renamed)), ['all:3', 'live:3']);
+  assert.deepEqual(await sent(one(3, renamed)), []);
 });
 
 test('the scene is told the stop, the route and how the time is known', async () => {

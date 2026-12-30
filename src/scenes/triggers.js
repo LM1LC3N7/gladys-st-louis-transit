@@ -23,10 +23,11 @@
 // for it (`tracking` field). The light rail is timetable only.
 //
 // A failed publication never fails the poll, which has already published its
-// states: a departure is tried again at the next read, another event is lost.
+// states. A departure Gladys refused is tried once more, at the next read; one
+// whose answer was lost is not, for the scene may have run. Another event is lost.
 // -----------------------------------------------------------------------------
 
-import { createLogger } from '@gladysassistant/integration-sdk';
+import { createLogger, GladysApiError } from '@gladysassistant/integration-sdk';
 import { DEVICE_TYPE as STOP_TYPE } from '../devices/stop.js';
 import { DEVICE_TYPE as LINES_TYPE } from '../devices/lineStatus.js';
 import { DEVICE_TYPE as BIKE_TYPE } from '../devices/bikeStation.js';
@@ -99,9 +100,11 @@ const previousReadings = new Map();
 
 /**
  * @typedef {{ tripId: string, date?: string, route: string, scheduled: number,
- *   above: Set<number>, tracked: boolean, fired: Set<string>, seenAt: number }} FollowedRun
+ *   above: Set<number>, tracked: boolean, fired: Set<string>, refused: Set<string>,
+ *   seenAt: number }} FollowedRun
  *   `above`: the marks the run was seen above; `tracked`: a vehicle was seen on
- *   it; `fired`: the events already sent; `seenAt` on the monotonic clock
+ *   it; `fired`: the events already sent; `refused`: those of the last read that
+ *   Gladys did not take; `seenAt` on the monotonic clock
  */
 /** @type {Map<string, Map<string, FollowedRun>>} per blueprint key, then run. */
 const followedRuns = new Map();
@@ -117,7 +120,10 @@ const FORGET_RUN_MS = 3 * 60 * 60_000;
  */
 export function forgetSceneReading(key) {
   previousReadings.delete(key);
-  for (const run of followedRuns.get(key)?.values() ?? []) run.above.clear();
+  for (const run of followedRuns.get(key)?.values() ?? []) {
+    run.above.clear();
+    run.refused.clear();
+  }
 }
 
 /** Forget every reading (configuration change, tests). */
@@ -163,15 +169,27 @@ function renamedRun(runs, departure, listed) {
  * is a scheduled one that comes back tracked, later. Once a run was tracked, its
  * scheduled time says nothing any more.
  *
+ * An event Gladys did not take is tried once more, by the next read, when it is
+ * still the lowest mark of a vehicle that has not left.
+ *
  * @param {Map<string, FollowedRun>} runs what is known of the runs, updated
  * @param {{ tripId?: string, date?: string, route: string, scheduled: number,
- *   minutes: number, realtime: boolean }[]} departures
+ *   minutes: number, realtime: boolean, gone?: boolean }[]} departures
  * @param {number} now monotonic clock
- * @returns {{ departure: object, threshold: number, tracking: string, undo: () => void }[]}
- *   `undo`: the event could not be sent, the next read tries again
+ * @returns {{ departure: object, threshold: number, tracking: string, refused?: () => void }[]}
+ *   `refused`: to call when Gladys did not take the event (no second time)
  */
 function departureCrossings(runs, departures, now) {
-  for (const [id, run] of runs) if (now - run.seenAt > FORGET_RUN_MS) runs.delete(id);
+  // What Gladys refused after the previous read is tried again by this one only.
+  const refused = new Map();
+  for (const [id, run] of runs) {
+    // A run known under two ids comes twice.
+    if (!refused.has(run)) {
+      refused.set(run, run.refused);
+      run.refused = new Set();
+    }
+    if (now - run.seenAt > FORGET_RUN_MS) runs.delete(id);
+  }
   const followed = departures.filter(({ tripId }) => tripId);
   const idOf = ({ tripId, date }) => `${tripId}|${date ?? ''}`;
   const listed = new Set(followed.map((departure) => runs.get(idOf(departure))));
@@ -187,6 +205,7 @@ function departureCrossings(runs, departures, now) {
         above: new Set(),
         tracked: false,
         fired: new Set(),
+        refused: new Set(),
       };
     runs.set(idOf(departure), run);
     listed.add(run);
@@ -204,7 +223,15 @@ function departureCrossings(runs, departures, now) {
         const mark = `${tracking}:${threshold}`;
         if (run.fired.has(mark)) continue;
         run.fired.add(mark);
-        crossings.push({ departure, threshold, tracking, undo: () => run.fired.delete(mark) });
+        crossings.push({ departure, threshold, tracking, refused: () => run.refused.add(mark) });
+      }
+    }
+    if (departure.gone) continue;
+    // "10 minutes" is not worth saying any more once "3 minutes" is true.
+    const lowest = DEPARTURE_THRESHOLDS.find((threshold) => departure.minutes <= threshold);
+    for (const tracking of answersTo) {
+      if (refused.get(run)?.delete(`${tracking}:${lowest}`)) {
+        crossings.push({ departure, threshold: lowest, tracking });
       }
     }
   }
@@ -212,7 +239,7 @@ function departureCrossings(runs, departures, now) {
 }
 
 /**
- * The events of a stop out of its fresh board, as `{ key, data, undo }`.
+ * The events of a stop out of its fresh board, as `{ key, data, refused }`.
  * @param {object} blueprint
  * @param {string} deviceExternalId
  * @param {string} name
@@ -225,7 +252,7 @@ function stopEvents(blueprint, deviceExternalId, name, board, language) {
     followedRuns.get(blueprint.key),
     board.departures,
     performance.now(),
-  ).map(({ departure, threshold, tracking, undo }) => ({
+  ).map(({ departure, threshold, tracking, refused }) => ({
     key: SCENE_TRIGGERS.DEPARTURE_APPROACHING,
     data: {
       stop: deviceExternalId,
@@ -236,8 +263,32 @@ function stopEvents(blueprint, deviceExternalId, name, board, language) {
       minutes: departure.minutes,
       ...timingOf(departure, language),
     },
-    undo,
+    refused,
   }));
+}
+
+/** The connection was never made: the event did not leave. */
+const NOT_CONNECTED = new Set([
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'UND_ERR_CONNECT_TIMEOUT',
+]);
+
+/**
+ * Whether Gladys certainly did not take an event: it answered with a refusal
+ * (`GladysApiError`, any answer that is no success), or was never reached (the
+ * SDK lets the "fetch failed" of Node through, its cause tells). An answer that
+ * does not come (the `TimeoutError` of the SDK after 15 s, a connection cut)
+ * says nothing: the scene may have run, and must not run twice.
+ * @param {Error & { cause?: Error & { code?: string, syscall?: string, errors?: Error[] } }} err
+ */
+function wasNotTaken(err) {
+  if (err instanceof GladysApiError) return true;
+  // One error per address tried, when the name of Gladys has several.
+  return [err?.cause, ...(err?.cause?.errors ?? [])].some(
+    (cause) => NOT_CONNECTED.has(cause?.code) || cause?.syscall === 'connect',
+  );
 }
 
 /**
@@ -380,12 +431,12 @@ export async function publishSceneEvents(gladys, blueprint, name, reading, langu
       events = sceneEventsBetween(blueprint, deviceExternalId, name, previous, reading, language);
     }
   }
-  for (const { key, data, undo } of events) {
+  for (const { key, data, refused } of events) {
     try {
       await gladys.publishSceneEvent(key, data);
       logger.info(`Scene event ${key} fired for ${name}`);
     } catch (err) {
-      undo?.();
+      if (wasNotTaken(err)) refused?.();
       logger.warn(`Scene event ${key} for ${name} could not be published: ${err.message}`);
     }
   }

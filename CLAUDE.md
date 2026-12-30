@@ -127,7 +127,8 @@ cards.
   `start_date`, and none of the trips due to start later: hence `board.js`. A
   running trip lists its stops to the terminus, those behind the bus included (113
   trips of 121 list them all, 120 start with one already served), with their past
-  times: "the first stop listed" is not the next stop. Some list each one twice. `time - delay` is the time of the timetable. A few trips
+  times: "the first stop listed" is not the next stop. Some list each one twice. `time - delay` is the time of the timetable
+  (no `delay`: on time, here only). A few trips
   call twice at a stop.
 - **Alerts**: `StlRealTimeAlerts.pb`, 33 alerts, no effect, no severity. Bus
   alerts name the route only; light rail ones name both lines and some stops.

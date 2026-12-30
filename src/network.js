@@ -138,10 +138,10 @@ const GENERIC_TITLE =
 const TRAINS = 'trains|train(?= (?:service|operations|traffic|lines?)\\b)';
 /** What the light rail runs, as the subject of a sentence. */
 const SUBJECT =
-  '(?<!\\b(?:elevators?|escalators?|shuttles?|bus|buses|metrobus|van) )' +
+  '(?<!\\b(?:elevators?|escalators?|shuttles?|bus|buses|metrobus|van|customer) )' +
   `\\b(?:metrolink|light rail|rail|${TRAINS}|trips|service|(?:red|blue) lines?|(?:red|blue) (?:and|or|&) (?:red|blue) lines?)\\b`;
 /** The words allowed between the subject and what happens to it. */
-const FILLER = `(?: (?:${TRAINS}|service|trips|operations|lines?|red|blue|and|or|&|metrolink|light|rail|is|are|has|have|been|was|now|currently|temporarily|all|a|the))*`;
+const FILLER = `(?: (?:${TRAINS}|service|trips|operations|lines?|red|blue|and|or|&|metrolink|light|rail|is|are|will be|has|have|been|was|now|currently|temporarily|all|a|the))*`;
 /** A place between them: "between Grand and Union Station", nothing else. */
 const OTHER_SUBJECT =
   '(?:construction|works?|tracking|single|enforcement|detours?|maintenance|projects?|events?|shuttles?|bus|buses|elevators?|escalators?|fares?|parking|closures?|schedules?|delays?|changes?|train(?! (?:service|operations|traffic|lines?)\\b))';
@@ -166,6 +166,10 @@ const STOPPED = [
 /** A part of the service only: the regular timetable, or a few trains. */
 const PARTLY =
   /\b(?:regular|normal)(?: (?:metrolink|light|rail|red|blue|and|lines?|trains?|weekday))* (?:service|schedule|operations)\b|\b(?:one|two|three|four|five|some|several|few|\d+)(?: (?:metrolink|light|rail|red|blue|and|lines?|scheduled))* (?:trains?|trips?)(?: (?:is|are|was|were|has|have|been))* (?:suspended|cancell?ed|halted|stopped)\b/i;
+
+/** Nothing happens to them: "No Red Line trains delayed". */
+const UNTOUCHED =
+  /\bno(?: (?:metrolink|light|rail|red|blue|and|or|lines?|scheduled))* (?:service|trains?|trips|lines?)(?: (?:is|are|was|were|has|have|been|now|currently))* (?:delayed|late|affected|impacted|disrupted|interrupted|suspended|cancell?ed)\b/i;
 
 /** The trains said running, in a whole sentence: "trains running every 30 minutes". */
 const RUNNING =
@@ -193,6 +197,9 @@ const TONIGHT = /\b(?:tonight|this evening)\b/i;
 /** An hour of the evening, that may still be to come: "late tonight", "at 10 PM". */
 const PART_OF_TONIGHT =
   /\blater?(?: on)? (?:tonight|this evening)\b|\bmidnight\b|\b(?:at|from|after|before|between) \d{1,2}(?!\w)|\d ?[ap]\.?m\b/i;
+/** Said of the whole evening: "will not operate tonight", "tonight and tomorrow". */
+const ALL_TONIGHT =
+  /\bwill (?=(?:not (?:run|operate)|be \w+) (?:tonight|this evening)(?: and tomorrow)?(?: due to .*)? *$)|(?<=\b(?:tonight|this evening)) and tomorrow(?=(?: due to .*)? *$)/gi;
 /** "Tonight" is now from 18:00 to the end of the service day. */
 const EVENING_STARTS = 18;
 const EVENING_ENDS = 3;
@@ -223,45 +230,43 @@ export function localHour(now) {
  * @param {number} hour in St. Louis
  */
 function isLater(text, hour) {
-  if (NOT_NOW.test(text)) return true;
-  if (!TONIGHT.test(text)) return false;
+  if (!TONIGHT.test(text)) return NOT_NOW.test(text);
   const evening = hour >= EVENING_STARTS || hour < EVENING_ENDS;
-  return !evening || PART_OF_TONIGHT.test(text);
+  return !evening || NOT_NOW.test(text.replace(ALL_TONIGHT, '')) || PART_OF_TONIGHT.test(text);
 }
 
 const ELEVATOR = /\b(?:elevator|escalator)s?\b/i;
-/** The trains named with a trouble of theirs: not a mere elevator alert. */
-const TRAINS_IN_TROUBLE =
-  /\b(?:trains?|red line|blue line|metrolink|light rail|service)\b[^:]{0,80}\b(?:delay\w*|single.?track\w*|suspend\w*|cancel\w*|bypass\w*|skip\w*|(?:not|no longer) (?:run|operat|stop|serv)\w*|clos(?:ed|ure))\b/i;
-/** The same, said the other way round: "Delays due to an elevator repair". */
+/** A trouble said before the elevator: "Delays due to an elevator repair". */
 const TROUBLE_FIRST =
   /\b(?:delay\w*|single.?track\w*|suspen\w*|cancel\w*|clos(?:ed|ure)|no (?:service|trains?)|shut ?down|halted)\b/i;
 
-/** What riders feel, whatever the cause. */
+// An elevator alert is the only one left out, so the rule is short: as soon as
+// it names the trains, the service or a line, whatever it says of them, it is a
+// notice. Better a notice too many than "Normal" on a line in trouble.
+const TRAINS_NAMED = /\b(?:trains?|trips|rail|metrolink|lines?|service)\b/i;
+/** The same words for something else: the elevator's own service, a station. */
+const NOT_THE_TRAINS =
+  /\b(?:elevator|escalator|customer|out of|from|not in|be in|back (?:in|to)|return\w* to) service\b|\b(?:metrolink|light rail) (?=(?:elevator|escalator|station|platform)s?\b)/gi;
+/** What riders feel, the trains not named. */
 const RIDERS_IN_TROUBLE = /\b(?:expect(?: \w+)? delays?|stations?(?: is| are)?(?: \w+)? closed)\b/i;
+/** Its trains stop there, not on the line: "No trains at this station". */
+const AT_THE_STATION = /\b(?:here|this station|at(?! this (?:time|moment)\b))\b/i;
 
 /**
  * What one sentence says of the trains.
  * @param {string} sentence
  * @param {number} hour in St. Louis
- * @returns {'stopped' | 'running' | 'elevator' | 'affected' | 'other'} `running`:
- *   the service is back, or runs; `affected`: a trouble, short of a stop
+ * @returns {'stopped' | 'running' | 'elevator' | 'other'} `running`: the
+ *   service is back, or runs; `elevator`: the sentence is about one
  */
 function readSentence(sentence, hour) {
   const now = sentence.replace(NEXT_UPDATE, '').replace(PENDING_RETURN, '');
   if (SERVICE_BACK.test(now) || RUNNING.test(now)) return 'running';
   const elevator = sentence.search(ELEVATOR);
-  const before = elevator === -1 ? sentence : sentence.slice(0, elevator);
-  if (elevator !== -1 && !TROUBLE_FIRST.test(before)) {
-    // The elevator is what the sentence is about. The trains named after it
-    // with a trouble of their own are worth a notice, never a disruption.
-    const after = sentence.slice(elevator).replace(/^\w+(?: service)?/, '');
-    return TRAINS_IN_TROUBLE.test(after) ? 'affected' : 'elevator';
-  }
-  const said = STOPPED.some((pattern) => pattern.test(now));
-  if (said && !PARTLY.test(now) && !isLater(now, hour)) return 'stopped';
-  const trouble = said || TRAINS_IN_TROUBLE.test(now) || RIDERS_IN_TROUBLE.test(now);
-  return trouble ? 'affected' : 'other';
+  if (elevator !== -1 && !TROUBLE_FIRST.test(sentence.slice(0, elevator))) return 'elevator';
+  const stopped = STOPPED.some((pattern) => pattern.test(now));
+  const inPart = PARTLY.test(now) || UNTOUCHED.test(now);
+  return stopped && !inPart && !isLater(now, hour) ? 'stopped' : 'other';
 }
 
 /**
@@ -274,16 +279,18 @@ function readSentence(sentence, hour) {
  */
 export function readAlertText(text, now) {
   const hour = localHour(now);
-  const said = flattenAlertText(text)
-    .replace(/[‐-—]/g, '-')
-    .split(/[.!?;]+(?: |$)| - /)
-    .filter((sentence) => /\w/.test(sentence))
-    .map((sentence) => readSentence(sentence, hour));
-  if (said.includes('stopped') && !said.includes('running')) return 'stopped';
-  // The sentences after the elevator's give the station and the hours, unless
-  // they speak of the trains.
-  const affected = said.includes('stopped') || said.includes('affected');
-  return said[0] === 'elevator' && !affected ? 'elevator' : 'other';
+  const flat = flattenAlertText(text).replace(/[‐-—]/g, '-');
+  const sentences = flat.split(/[.!?;]+(?: |$)| - /).filter((sentence) => /\w/.test(sentence));
+  const said = sentences.map((sentence) => readSentence(sentence, hour));
+  const elevator = said[0] === 'elevator';
+  const stopped = sentences.some(
+    (sentence, i) => said[i] === 'stopped' && !(elevator && AT_THE_STATION.test(sentence)),
+  );
+  if (stopped && !said.includes('running')) return 'stopped';
+  if (!elevator) return 'other';
+  const concerned =
+    TRAINS_NAMED.test(flat.replace(NOT_THE_TRAINS, ' ')) || RIDERS_IN_TROUBLE.test(flat);
+  return concerned ? 'other' : 'elevator';
 }
 
 /** The lines a text names: "Red Line", "Red and Blue Lines". */
@@ -360,7 +367,7 @@ export const NETWORK = {
      * Whether an alert that names no route is about the light rail.
      * @param {string} text
      */
-    namesLines: (text) => /\b(?:metrolink|light rail|red line|blue line)\b/i.test(text),
+    namesLines: (text) => /\b(?:metrolink|light rail|(?:red|blue) lines?|trains)\b/i.test(text),
     /**
      * The ids of the lines a text names, none when it says "the light rail".
      * @param {string} text

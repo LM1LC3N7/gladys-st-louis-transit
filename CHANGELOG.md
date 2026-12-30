@@ -26,8 +26,8 @@ the notes of the version's GitHub Release.
 - Status of the two light rail lines (Red Line, Blue Line) from the service
   alerts: a notice, or a disruption when the words say plainly that the
   trains do not run now (in doubt, a notice; "tonight" counts from 6 PM);
-  elevator alerts are left out; `Unknown` when the feed is over 10
-  minutes old.
+  elevator alerts are left out, unless they name the trains or a line; `Unknown`
+  when the feed is over 10 minutes old.
 - Route numbers kept through the service changes: the route list of the agency
   is checked once a day.
 - A real-time feed not updated for over 10 minutes, or not dated, shows no
@@ -41,7 +41,7 @@ the notes of the version's GitHub Release.
   the trigger adds the scheduled departures ("~"), needed for the light rail
   stations. The trigger and the "read the next departures" action both tell the
   scene whether the time is tracked or scheduled. A run starts a scene once per
-  number of minutes.
+  number of minutes; an event Gladys refuses is sent once more, at the next read.
 - A pause per source after a 429, a 5xx or no answer (1 minute doubling up to
   6 hours, `Retry-After` kept), saved in `/data`; bounded response bodies.
 

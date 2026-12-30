@@ -169,12 +169,14 @@ as well as the lines (single-tracking, a station closed, a shuttle bus). So:
   timetable is suspended, it is for the weekend or at a given hour, or the service
   is back;
 - "tonight" and "this evening" are read with the time in St. Louis: a notice
-  until 6 PM, a disruption from 6 PM to 3 AM ("not operating tonight");
+  until 6 PM, a disruption from 6 PM to 3 AM ("not operating tonight", "will not
+  operate tonight");
 - when the text names one line only, the other gets a notice at most;
-- an alert about an **elevator or an escalator** is left out, unless it says
-  that the trains are affected: then it is a notice;
+- an alert about an **elevator or an escalator** is left out, unless it names the
+  trains, the service or a line, whatever it says of them, or announces delays or
+  a closed station: then it is a notice too;
 - an alert naming no route counts for both lines when it speaks of the light
-  rail or names one of its stations; the others are ignored;
+  rail, of the trains or of one of its stations; the others are ignored;
 - `Unknown`: the alerts feed is more than 10 minutes old (its message says
   so), an alert names a route the current timetable does not know yet, or the
   feed has not been read for a while.
@@ -193,7 +195,9 @@ as well as the lines (single-tracking, a station closed, a shuttle bus). So:
     only has the timetable. Choose "Also scheduled, not tracked" for it.
   - A run starts the scene once for a given number of minutes, even when its time
     swings, or when it is first scheduled, then tracked (restarting the
-    integration or changing its configuration forgets it).
+    integration or changing its configuration forgets it). If Gladys refuses the
+    event, it is sent once more, at the next read, if it still holds: not for a bus
+    that has left, got later again, or is already under a lower number of minutes.
   - Close to the first stop of a route, a bus is often tracked only when it is
     already under the number of minutes you chose: the scene then starts at that
     moment, if the bus was on the list before, as scheduled, further away.

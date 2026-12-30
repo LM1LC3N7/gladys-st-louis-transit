@@ -576,8 +576,9 @@ const CANCELLED = new Set([
  * @param {number} nowSeconds POSIX time
  * @returns {{ route: string, headsign: string, tripId: string | undefined,
  *   date: string | undefined,
- *   directionId: number | undefined, time: number, minutes: number,
+ *   directionId: number | undefined, time: number, minutes: number, gone: boolean,
  *   delaySeconds: number | undefined, scheduled: number, realtime: boolean }[]}
+ *   `gone`: its time is past, by a few seconds at most
  */
 export function departuresFromFeed(feed, stop, nowSeconds) {
   return boardFromFeed(feed, stop, nowSeconds).departures;
@@ -657,6 +658,7 @@ export function boardFromFeed(feed, stop, nowSeconds) {
       directionId: stopTime.directionId,
       time: event.time,
       minutes,
+      gone: event.time < nowSeconds,
       delaySeconds: event.delay,
       scheduled: scheduledTime(event),
       realtime: true,

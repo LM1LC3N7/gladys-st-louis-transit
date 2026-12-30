@@ -379,7 +379,11 @@ function readTripUpdate(reader, stopIds) {
   };
 }
 
-/** The timetable time of an event of the feed: its time less its delay. */
+/**
+ * The timetable time of an event of the feed: its time less its delay. Without a
+ * delay the bus is on time here (2026-12-30: 1,458 of 1,459); a feed that never
+ * sends it needs the time of the timetable instead (TODO.md, "renamed").
+ */
 export function scheduledTime(event) {
   return event?.time ? event.time - (event.delay ?? 0) : undefined;
 }

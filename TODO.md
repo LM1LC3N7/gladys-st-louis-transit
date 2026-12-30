@@ -34,6 +34,11 @@
   mark fires it once if it was seen above it as "~". A run coming under another id
   (undated, or a trip_id of another version) is known by its trip, else by its route
   and planned minute. Kept in memory only: a restart forgets it.
+- **An event that fails** (rule of the lot, review r3, I1): refused by Gladys
+  (`GladysApiError`) or never sent (no connection: the `cause` of "fetch failed"),
+  it is tried once more, at the next read, if it is still the lowest mark of a bus
+  that has not left. An answer that is lost (`TimeoutError` of the SDK after 15 s,
+  connection cut) counts as sent: the scene may have run.
 - **Terminus**: the last stop of a trip is no departure (the timetable does not
   list it either).
 - **Timetable down**: tracked buses and "incomplete list"; empty = error, not "no
@@ -50,11 +55,18 @@
   trains or a line do not run now. In doubt, a notice: another subject (works,
   single-tracking), one train or the regular timetable only, a date or an hour, a
   return. "Tonight" and "this evening" are now from 18:00 to 03:00 in St. Louis
-  (review r2, M1), later the rest of the day or with an hour. An elevator never disrupts; it is
-  a notice if the trains are said affected, in the title or the description, else
-  left out. A text naming one line
+  (review r2, M1), later the rest of the day or with an hour; "will not operate
+  tonight" too, when nothing follows (review r3). An elevator alert is
+  the only one left out, and only when it names neither the trains, nor the
+  service, nor a line (review r3): no list of troubles to keep up. It disrupts when
+  another sentence says that the line, not the station, is stopped. A text naming one line
   gives the other a notice at most. Without a route: both lines when it speaks of
-  the light rail, or a notice when it names one of its stations.
+  the light rail or the trains, or a notice when it names one of its stations.
+- **A run renamed without a `delay`** (review r3): `time - delay` is then the
+  predicted time, and a late bus back under another trip_id is not paired: two
+  lines on the board, and the `all` scenes start twice. Not here, where a missing
+  `delay` means on time (1,458 of 1,459). To be solved before `board.js` goes to
+  a network that never sends it (Mississauga, Hamilton, Guelph).
 - **Freshness**: the feed is rebuilt every 60 s: logged as late at 5 min, dead at
   10 min (missing or future date too); alerts `Unknown` at 10 min.
 - **Minimum interval 60 s**: asking sooner reads the same file.

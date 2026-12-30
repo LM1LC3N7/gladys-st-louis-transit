@@ -187,12 +187,13 @@ autant que les lignes (voie unique, station fermée, bus de remplacement). Donc 
   suspendu, c’est pour ce week-end ou à une heure donnée, ou le service a repris ;
 - « tonight » et « this evening » (ce soir) sont lus avec l’heure de Saint-Louis :
   un avis jusqu’à 18 h, une perturbation de 18 h à 3 h (« not operating
-  tonight ») ;
+  tonight », « will not operate tonight ») ;
 - quand le texte ne nomme qu’une ligne, l’autre reçoit au plus un avis ;
-- une alerte sur un **ascenseur ou un escalator** est écartée, sauf si elle dit
-  que les rames sont touchées : c’est alors un avis ;
+- une alerte sur un **ascenseur ou un escalator** est écartée, sauf si elle nomme
+  les rames, le service ou une ligne, quoi qu’elle en dise, ou annonce des retards
+  ou une station fermée : c’est alors un avis aussi ;
 - une alerte qui ne nomme aucune ligne compte pour les deux quand elle parle du
-  métro léger ou nomme une de ses stations ; les autres sont ignorées ;
+  métro léger, des rames ou d’une de ses stations ; les autres sont ignorées ;
 - `Inconnu` : le flux des alertes a plus de 10 minutes (son message le dit),
   une alerte nomme une ligne que les horaires ne connaissent pas encore, ou le
   flux n’a pas été lu depuis un moment.
@@ -213,7 +214,10 @@ autant que les lignes (voie unique, station fermée, bus de remplacement). Donc 
     prévus, non suivis ».
   - Une course ne lance qu’une fois la scène pour un même nombre de minutes, même
     si son heure oscille, ou si elle est d’abord prévue puis suivie (redémarrer
-    l’intégration ou changer sa configuration l’oublie).
+    l’intégration ou changer sa configuration l’oublie). Si Gladys refuse
+    l’événement, il est renvoyé une seule fois, à la lecture suivante, s’il est
+    encore vrai : pas pour un bus parti, de nouveau plus loin, ou déjà passé sous
+    un nombre de minutes plus petit.
   - Près du premier arrêt d’une ligne, un bus n’est souvent suivi que déjà en
     dessous du nombre de minutes choisi : la scène part alors à ce moment, si le
     bus était dans la liste avant, en horaire prévu, plus loin.

@@ -818,7 +818,7 @@
   {
     "name": "a bus service suspended read as the trains",
     "file": "src/network.js",
-    "from": "  '(?<!\\\\b(?:elevators?|escalators?|shuttles?|bus|buses|metrobus|van) )' +\n",
+    "from": "  '(?<!\\\\b(?:elevators?|escalators?|shuttles?|bus|buses|metrobus|van|customer) )' +\n",
     "to": ""
   },
   {
@@ -836,8 +836,8 @@
   {
     "name": "a resumption read as a stop",
     "file": "src/network.js",
-    "from": "said.includes('stopped') && !said.includes('running')",
-    "to": "said.includes('stopped')"
+    "from": "if (stopped && !said.includes('running'))",
+    "to": "if (stopped)"
   },
   {
     "name": "back word \"restored\" not read (2)",
@@ -848,8 +848,8 @@
   {
     "name": "r1 I2: a stop for later read as now",
     "file": "src/network.js",
-    "from": "  if (NOT_NOW.test(text)) return true;\n",
-    "to": ""
+    "from": "if (!TONIGHT.test(text)) return NOT_NOW.test(text);",
+    "to": "if (!TONIGHT.test(text)) return false;"
   },
   {
     "name": "\"tonight\" not read as later",
@@ -878,20 +878,20 @@
   {
     "name": "r1 I3: an elevator read as the trains",
     "file": "src/network.js",
-    "from": "if (elevator !== -1 && !TROUBLE_FIRST.test(before)) {",
-    "to": "if (false) {"
+    "from": "if (elevator !== -1 && !TROUBLE_FIRST.test(sentence.slice(0, elevator))) return 'elevator';",
+    "to": ""
   },
   {
     "name": "trains delayed by an elevator left out",
     "file": "src/network.js",
-    "from": "if (elevator !== -1 && !TROUBLE_FIRST.test(before)) {",
-    "to": "if (elevator !== -1) {"
+    "from": "if (elevator !== -1 && !TROUBLE_FIRST.test(sentence.slice(0, elevator))) return 'elevator';",
+    "to": "if (elevator !== -1) return 'elevator';"
   },
   {
     "name": "an elevator stopping the trains left out",
     "file": "src/network.js",
-    "from": "return TRAINS_IN_TROUBLE.test(after) ? 'affected' : 'elevator';",
-    "to": "return 'elevator';"
+    "from": "  return concerned ? 'other' : 'elevator';",
+    "to": "  return 'elevator';"
   },
   {
     "name": "a scheduled departure not added",
@@ -1338,22 +1338,16 @@
     "to": "    run.seenAt ??= now;\n"
   },
   {
-    "name": "r2 I1: an event refused by Gladys is lost",
-    "file": "src/scenes/triggers.js",
-    "from": "      undo?.();\n",
-    "to": ""
-  },
-  {
     "name": "r2 I1: an outage compares across the hole",
     "file": "src/scenes/triggers.js",
-    "from": "  for (const run of followedRuns.get(key)?.values() ?? []) run.above.clear();\n",
+    "from": "    run.above.clear();\n",
     "to": ""
   },
   {
     "name": "r2 I1: an outage forgets what was sent",
     "file": "src/scenes/triggers.js",
-    "from": "?.values() ?? []) run.above.clear();",
-    "to": "?.values() ?? []) followedRuns.delete(key);"
+    "from": "    run.above.clear();\n    run.refused.clear();\n",
+    "to": "    followedRuns.delete(key);\n"
   },
   {
     "name": "r2 I1: the scene is told that a scheduled time is tracked",
@@ -1418,20 +1412,20 @@
   {
     "name": "r2 M1: \"tonight\" later all night",
     "file": "src/network.js",
-    "from": "return !evening || PART_OF_TONIGHT.test(text);",
+    "from": "return !evening || NOT_NOW.test(text.replace(ALL_TONIGHT, '')) || PART_OF_TONIGHT.test(text);",
     "to": "return true;"
   },
   {
     "name": "r2 M1: \"tonight\" now all day",
     "file": "src/network.js",
-    "from": "return !evening || PART_OF_TONIGHT",
-    "to": "return PART_OF_TONIGHT"
+    "from": "return !evening || NOT_NOW",
+    "to": "return NOT_NOW"
   },
   {
     "name": "r2 M1: an hour of tonight read as now",
     "file": "src/network.js",
-    "from": "return !evening || PART_OF_TONIGHT.test(text);",
-    "to": "return !evening;"
+    "from": " || PART_OF_TONIGHT.test(text);",
+    "to": ";"
   },
   {
     "name": "r2 M1: \"later tonight\" read as now",
@@ -1572,28 +1566,10 @@
     "to": ""
   },
   {
-    "name": "r2 M4: the trains after the elevator not read",
-    "file": "src/network.js",
-    "from": "said.includes('stopped') || said.includes('affected')",
-    "to": "said.includes('stopped')"
-  },
-  {
-    "name": "r2 M4: the trains in trouble not read",
-    "file": "src/network.js",
-    "from": "said || TRAINS_IN_TROUBLE.test(now) ||",
-    "to": "said ||"
-  },
-  {
-    "name": "r2 M4: \"will not stop\" not read",
-    "file": "src/network.js",
-    "from": "(?:run|operat|stop|serv)\\w*",
-    "to": "(?:run|operat|serv)\\w*"
-  },
-  {
     "name": "r2 M4: \"expect delays\" not read",
     "file": "src/network.js",
-    "from": "TRAINS_IN_TROUBLE.test(now) || RIDERS_IN_TROUBLE.test(now)",
-    "to": "TRAINS_IN_TROUBLE.test(now)"
+    "from": " || RIDERS_IN_TROUBLE.test(flat);",
+    "to": ";"
   },
   {
     "name": "r2 M4: the description of an elevator not read",
@@ -1606,5 +1582,389 @@
     "file": "src/api/lines.js",
     "from": "      words = `${words} ${description}`;\n",
     "to": ""
+  },
+  {
+    "name": "r3 I1: an event refused by Gladys is lost",
+    "file": "src/scenes/triggers.js",
+    "from": "      if (wasNotTaken(err)) refused?.();\n",
+    "to": ""
+  },
+  {
+    "name": "r3 I1: a lost answer sent again",
+    "file": "src/scenes/triggers.js",
+    "from": "if (wasNotTaken(err)) refused?.();",
+    "to": "refused?.();"
+  },
+  {
+    "name": "r3 I1: a refusal of Gladys not told from a lost answer",
+    "file": "src/scenes/triggers.js",
+    "from": "  if (err instanceof GladysApiError) return true;\n",
+    "to": ""
+  },
+  {
+    "name": "r3 I1: a connection refused taken for a lost answer",
+    "file": "src/scenes/triggers.js",
+    "from": "  'ECONNREFUSED',\n",
+    "to": ""
+  },
+  {
+    "name": "r3 I1: a name not found taken for a lost answer",
+    "file": "src/scenes/triggers.js",
+    "from": "  'ENOTFOUND',\n",
+    "to": ""
+  },
+  {
+    "name": "r3 I1: a name server not answering taken for a lost answer",
+    "file": "src/scenes/triggers.js",
+    "from": "  'EAI_AGAIN',\n",
+    "to": ""
+  },
+  {
+    "name": "r3 I1: a connection timeout taken for a lost answer",
+    "file": "src/scenes/triggers.js",
+    "from": "  'UND_ERR_CONNECT_TIMEOUT',\n",
+    "to": ""
+  },
+  {
+    "name": "r3 I1: a host unreachable taken for a lost answer",
+    "file": "src/scenes/triggers.js",
+    "from": " || cause?.syscall === 'connect'",
+    "to": ""
+  },
+  {
+    "name": "r3 I1: any network error taken for a connection never made",
+    "file": "src/scenes/triggers.js",
+    "from": "cause?.syscall === 'connect'",
+    "to": "cause?.syscall"
+  },
+  {
+    "name": "r3 I1: the errors of several addresses not read",
+    "file": "src/scenes/triggers.js",
+    "from": ", ...(err?.cause?.errors ?? [])",
+    "to": ""
+  },
+  {
+    "name": "r3 I1: an event refused twice tried a third time",
+    "file": "src/scenes/triggers.js",
+    "from": "crossings.push({ departure, threshold: lowest, tracking });",
+    "to": "crossings.push({\n          departure,\n          threshold: lowest,\n          tracking,\n          refused: () => run.refused.add(`${tracking}:${lowest}`),\n        });"
+  },
+  {
+    "name": "r3 I1: a refused event tried again at every read",
+    "file": "src/scenes/triggers.js",
+    "from": "run.refused = new Set();",
+    "to": "run.refused = new Set(run.refused);"
+  },
+  {
+    "name": "r3 I1: a refused mark sent again although a lower one is true",
+    "file": "src/scenes/triggers.js",
+    "from": "DEPARTURE_THRESHOLDS.find((threshold) => departure.minutes <= threshold);",
+    "to": "DEPARTURE_THRESHOLDS.findLast(\n      (threshold) => departure.minutes <= threshold && run.above.has(threshold),\n    );"
+  },
+  {
+    "name": "r3 I1: a refused mark sent again although it is not true any more",
+    "file": "src/scenes/triggers.js",
+    "from": "DEPARTURE_THRESHOLDS.find((threshold) => departure.minutes <= threshold);",
+    "to": "DEPARTURE_THRESHOLDS.find((threshold) => departure.minutes <= threshold + 1);"
+  },
+  {
+    "name": "r3 I1: a refused event sent again for a bus that has left",
+    "file": "src/scenes/triggers.js",
+    "from": "    if (departure.gone) continue;\n",
+    "to": ""
+  },
+  {
+    "name": "r3 I1: a refused event sent again across an outage",
+    "file": "src/scenes/triggers.js",
+    "from": "    run.refused.clear();\n",
+    "to": ""
+  },
+  {
+    "name": "r3 I1: a run known under two ids loses its second try",
+    "file": "src/scenes/triggers.js",
+    "from": "    if (!refused.has(run)) {\n",
+    "to": "    {\n"
+  },
+  {
+    "name": "r3 I1: a tracked bus past its time is not marked as gone",
+    "file": "src/api/realtime.js",
+    "from": "      gone: event.time < nowSeconds,\n",
+    "to": ""
+  },
+  {
+    "name": "r3 I1: a scheduled bus past its time is not marked as gone",
+    "file": "src/api/board.js",
+    "from": "      gone: scheduled < nowSeconds,\n",
+    "to": ""
+  },
+  {
+    "name": "r3 minor 1: the trains named after an elevator not read",
+    "file": "src/network.js",
+    "from": "TRAINS_NAMED.test(flat.replace(NOT_THE_TRAINS, ' ')) ||",
+    "to": ""
+  },
+  {
+    "name": "r3 minor 1: \"trains\" not read",
+    "file": "src/network.js",
+    "from": "/\\b(?:trains?|trips|rail|",
+    "to": "/\\b(?:trips|rail|"
+  },
+  {
+    "name": "r3 minor 1: \"train\" not read",
+    "file": "src/network.js",
+    "from": "/\\b(?:trains?|trips|rail|",
+    "to": "/\\b(?:trains|trips|rail|"
+  },
+  {
+    "name": "r3 minor 1: \"trips\" not read",
+    "file": "src/network.js",
+    "from": "trains?|trips|rail|",
+    "to": "trains?|rail|"
+  },
+  {
+    "name": "r3 minor 1: \"light rail\" not read",
+    "file": "src/network.js",
+    "from": "trains?|trips|rail|",
+    "to": "trains?|trips|"
+  },
+  {
+    "name": "r3 minor 1: \"MetroLink\" not read",
+    "file": "src/network.js",
+    "from": "|rail|metrolink|lines?|service)",
+    "to": "|rail|lines?|service)"
+  },
+  {
+    "name": "r3 minor 1: \"both lines\" not read",
+    "file": "src/network.js",
+    "from": "|metrolink|lines?|service)",
+    "to": "|metrolink|line|service)"
+  },
+  {
+    "name": "r3 minor 1: \"the Red Line\" not read",
+    "file": "src/network.js",
+    "from": "|metrolink|lines?|service)",
+    "to": "|metrolink|lines|service)"
+  },
+  {
+    "name": "r3 minor 1: \"service\" not read",
+    "file": "src/network.js",
+    "from": "|metrolink|lines?|service)",
+    "to": "|metrolink|lines?)"
+  },
+  {
+    "name": "r3 minor 1: the elevator's own service read as the trains",
+    "file": "src/network.js",
+    "from": "(?:elevator|escalator|customer|out of",
+    "to": "(?:escalator|customer|out of"
+  },
+  {
+    "name": "r3 minor 1: the escalator's own service read as the trains",
+    "file": "src/network.js",
+    "from": "(?:elevator|escalator|customer|out of",
+    "to": "(?:elevator|customer|out of"
+  },
+  {
+    "name": "r3 minor 1: \"Call Customer Service\" read as the trains",
+    "file": "src/network.js",
+    "from": "escalator|customer|out of",
+    "to": "escalator|out of"
+  },
+  {
+    "name": "r3 minor 1: \"out of service\" read as the trains",
+    "file": "src/network.js",
+    "from": "customer|out of|from",
+    "to": "customer|from"
+  },
+  {
+    "name": "r3 minor 1: \"removed from service\" read as the trains",
+    "file": "src/network.js",
+    "from": "out of|from|not in",
+    "to": "out of|not in"
+  },
+  {
+    "name": "r3 minor 1: \"not in service\" read as the trains",
+    "file": "src/network.js",
+    "from": "from|not in|be in",
+    "to": "from|be in"
+  },
+  {
+    "name": "r3 minor 1: \"will be in service\" read as the trains",
+    "file": "src/network.js",
+    "from": "not in|be in|back",
+    "to": "not in|back"
+  },
+  {
+    "name": "r3 minor 1: \"back in service\" read as the trains",
+    "file": "src/network.js",
+    "from": "back (?:in|to)",
+    "to": "back (?:to)"
+  },
+  {
+    "name": "r3 minor 1: \"back to service\" read as the trains",
+    "file": "src/network.js",
+    "from": "back (?:in|to)",
+    "to": "back (?:in)"
+  },
+  {
+    "name": "r3 minor 1: \"returns to service\" read as the trains",
+    "file": "src/network.js",
+    "from": "|return\\w* to) service",
+    "to": ") service"
+  },
+  {
+    "name": "r3 minor 1: \"MetroLink Station\" read as the trains",
+    "file": "src/network.js",
+    "from": "(?=(?:elevator|escalator|station|platform)s?\\b)",
+    "to": "(?=(?:elevator|escalator|platform)s?\\b)"
+  },
+  {
+    "name": "r3 minor 1: \"MetroLink platform\" read as the trains",
+    "file": "src/network.js",
+    "from": "(?=(?:elevator|escalator|station|platform)s?\\b)",
+    "to": "(?=(?:elevator|escalator|station)s?\\b)"
+  },
+  {
+    "name": "r3 minor 1: \"MetroLink elevator\" read as the trains",
+    "file": "src/network.js",
+    "from": "(?=(?:elevator|escalator|station|platform)s?\\b)",
+    "to": "(?=(?:escalator|station|platform)s?\\b)"
+  },
+  {
+    "name": "r3 minor 1: \"MetroLink escalator\" read as the trains",
+    "file": "src/network.js",
+    "from": "(?=(?:elevator|escalator|station|platform)s?\\b)",
+    "to": "(?=(?:elevator|station|platform)s?\\b)"
+  },
+  {
+    "name": "r3 minor 1: \"light rail station\" read as the trains",
+    "file": "src/network.js",
+    "from": "\\b(?:metrolink|light rail) (?=",
+    "to": "\\b(?:metrolink) (?="
+  },
+  {
+    "name": "r3 minor 1: trains without a route nor a line ignored",
+    "file": "src/network.js",
+    "from": "(?:red|blue) lines?|trains)",
+    "to": "(?:red|blue) lines?)"
+  },
+  {
+    "name": "r3 minor 1: \"Red and Blue Lines\" without a route ignored",
+    "file": "src/network.js",
+    "from": "(?:red|blue) lines?|trains)",
+    "to": "(?:red|blue) line|trains)"
+  },
+  {
+    "name": "r3 minor 1: a train crossing taken for the trains",
+    "file": "src/network.js",
+    "from": "(?:red|blue) lines?|trains)",
+    "to": "(?:red|blue) lines?|trains?)"
+  },
+  {
+    "name": "r3 minor 2: \"will not operate tonight\" later all night",
+    "file": "src/network.js",
+    "from": "text.replace(ALL_TONIGHT, '')",
+    "to": "text"
+  },
+  {
+    "name": "r3 minor 2: \"will be suspended tonight\" later all night",
+    "file": "src/network.js",
+    "from": "(?:not (?:run|operate)|be \\w+) (?:tonight",
+    "to": "(?:not (?:run|operate)) (?:tonight"
+  },
+  {
+    "name": "r3 minor 2: \"will not run this evening\" later all night",
+    "file": "src/network.js",
+    "from": "be \\w+) (?:tonight|this evening)",
+    "to": "be \\w+) (?:tonight)"
+  },
+  {
+    "name": "r3 minor 2: \"will not operate tonight and tomorrow\" later all night",
+    "file": "src/network.js",
+    "from": "(?: and tomorrow)?(?: due to .*)? *$)|",
+    "to": "(?: due to .*)? *$)|"
+  },
+  {
+    "name": "r3 minor 2: \"will not operate tonight due to…\" later all night",
+    "file": "src/network.js",
+    "from": "(?: and tomorrow)?(?: due to .*)? *$)|",
+    "to": "(?: and tomorrow)? *$)|"
+  },
+  {
+    "name": "r3 minor 2: \"will not operate tonight after the game\" read as now",
+    "file": "src/network.js",
+    "from": "(?: and tomorrow)?(?: due to .*)? *$)|",
+    "to": "(?: and tomorrow)?)|"
+  },
+  {
+    "name": "r3 minor 2: \"tonight and tomorrow\" later all night",
+    "file": "src/network.js",
+    "from": " and tomorrow(?=(?: due to .*)? *$)/gi",
+    "to": " and yesterday/gi"
+  },
+  {
+    "name": "r3 minor 2: \"tonight and tomorrow due to…\" later all night",
+    "file": "src/network.js",
+    "from": " and tomorrow(?=(?: due to .*)? *$)/gi",
+    "to": " and tomorrow(?= *$)/gi"
+  },
+  {
+    "name": "r3 minor 2: \"will be suspended\" not read",
+    "file": "src/network.js",
+    "from": "|is|are|will be|has|",
+    "to": "|is|are|has|"
+  },
+  {
+    "name": "r3 minor 3: Customer Service read as the trains",
+    "file": "src/network.js",
+    "from": "|metrobus|van|customer) )",
+    "to": "|metrobus|van) )"
+  },
+  {
+    "name": "r3 minor 3: \"no trains delayed\" read as a stop",
+    "file": "src/network.js",
+    "from": " || UNTOUCHED.test(now);",
+    "to": ";"
+  },
+  {
+    "name": "r3 minor 3: two lines of the feed read as one sentence",
+    "file": "src/network.js",
+    "from": "(?:metrolink|light|rail|red|blue|and|or|lines?|scheduled))* (?:service|trains?|trips|lines?)(?: (?:is|are|was|were|has|have|been|now|currently))* (?:delayed",
+    "to": "(?:metrolink|light|rail|red|blue|and|or|lines?|scheduled|trains|service))* (?:service|trains?|trips|lines?)(?: (?:is|are|was|were|has|have|been|now|currently))* (?:delayed"
+  },
+  {
+    "name": "r3 minor 3: no trains at the station of an elevator read as the line",
+    "file": "src/network.js",
+    "from": " && !(elevator && AT_THE_STATION.test(sentence))",
+    "to": ""
+  },
+  {
+    "name": "r3 minor 3: no trains at a station, elevator or not, read as the station",
+    "file": "src/network.js",
+    "from": "!(elevator && AT_THE_STATION.test(sentence))",
+    "to": "!AT_THE_STATION.test(sentence)"
+  },
+  {
+    "name": "r3 minor 3: \"no trains stopping here\" read as the line",
+    "file": "src/network.js",
+    "from": "(?:here|this station|at(?!",
+    "to": "(?:this station|at(?!"
+  },
+  {
+    "name": "r3 minor 3: \"at this time\" read as a station",
+    "file": "src/network.js",
+    "from": "at(?! this (?:time|moment)\\b)",
+    "to": "at"
+  },
+  {
+    "name": "r3 minor 3: \"no trains to this station\" read as the line",
+    "file": "src/network.js",
+    "from": "(?:here|this station|at(?!",
+    "to": "(?:here|at(?!"
+  },
+  {
+    "name": "r3 I1: a refused event sent again for each line of the same run",
+    "file": "src/scenes/triggers.js",
+    "from": "refused.get(run)?.delete(",
+    "to": "refused.get(run)?.has("
   }
 ]
