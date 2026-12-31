@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-31
+
 ### Fixed
 
 - A stop whose timetable is always refused no longer keeps those of the others from being read: it is
@@ -65,5 +67,6 @@ the notes of the version's GitHub Release.
   6 hours, `Retry-After` kept), saved in `/data`; the requests sent together that
   fail together count as one failure; bounded response bodies.
 
-[Unreleased]: https://github.com/LM1LC3N7/gladys-st-louis-transit/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/LM1LC3N7/gladys-st-louis-transit/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/LM1LC3N7/gladys-st-louis-transit/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/LM1LC3N7/gladys-st-louis-transit/releases/tag/v0.1.1
