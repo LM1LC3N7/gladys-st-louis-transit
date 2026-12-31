@@ -129,6 +129,8 @@
 - At the start, a healthy stop placed after K stops in error waits 2^K - 1 minutes, once
   (`src/api/http.js`): the CHANGELOG says "however many".
 
+Next patch: say in the docs (EN, FR) that after an outage a threshold may start late, and advise {{minutes}} in the message
+
 ## Outage after 3 minutes (2026-12-31)
 
 - A failure of about 5 minutes can last 7 for the integration: after an error of the server the
