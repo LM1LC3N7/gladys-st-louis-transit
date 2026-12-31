@@ -10,6 +10,20 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+### Fixed
+
+- A stop whose timetable is always refused no longer keeps those of the others from being read: it is
+  asked again after 5, 10, 20, then 30 minutes, and after a pause the stops refused the least
+  go first, however many are in error.
+- Line status: a station closed, shut, not served or trains late, under an elevator title, is a notice
+  (it could read "Normal"); "Regular Metro Transit service suspended" and a suspension between two
+  hours ("between midnight and 4 AM") are notices, not disruptions.
+
+### Security
+
+- `ws` 8.23.4 in the lock (GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525); the development tools
+  updated there too (`npm audit`: 0).
+
 ## [0.1.1] - 2026-12-31
 
 ### Added

@@ -55,8 +55,13 @@
 - **Timetable down**: tracked buses and "incomplete list"; empty = error, not "no
   departure". Feed down = error: the timetable alone is no traffic state.
 - **Timetable cache**: one request per stop and half hour (100 departures); 5 min
-  after a failure or when under 10 are left; kept 6 h at most while it still says
+  when under 10 are left; after a refusal 5, 10, 20, then 30 min (30 for a 404), and at
+  the end of a pause for a read it held back; kept 6 h at most while it still says
   what comes next.
+- **Stops always refused** (review r5, minor 2; the rule of gladys-halifax-transit): the
+  pause of Transitous is shared by every stop, so at its end the one refused the least in
+  a row goes first (`letsOthersGo`, src/api/transitous.js). A stop held back, then removed,
+  is waited for half an hour, once.
 - **999**: a board stops at 999 minutes, the value that means "no departure".
 - **Light rail = timetable only**: no train in the TripUpdates, nor real time at
   Transitous. The stations are chosen by short name (MLR, MLB).
@@ -91,9 +96,7 @@
 - **Archives without `feed_info.txt`** are compared by their routes.
 - **No `Intl` formatter** in `src/` nor `index.js` (native memory, forum topic
   11809): checked 2026-12, a test forbids one.
-- **Lock**: `npm audit --omit=dev` is at 0. The full `npm audit` lists advisories
-  of development tools only (eslint and its dependencies), not in the image;
-  left alone, only `ws` was meant to move.
+- **Lock**: `npm audit` is at 0, development tools included (2026-12-31).
 - **Workflows**: the template's `.github/` is untouched.
 - **Tests**: synthetic fixtures only, no real response committed.
 
@@ -113,19 +116,8 @@
 
 ## Next
 
-- **One stop always in 5xx, asked first** (review r5, minor 2, older than r4): without
-  a usable timetable its read is waited for, fails and pauses Transitous, so the other
-  stops are not asked and all try again together. Tried by the reviewer: a read not
-  sent because of a pause is due again as soon as the pause ends, and the failing stop
-  waits 5, 10, 20… min; it costs up to 32 min of pause after a cut of 40 min.
-- **Elevator alerts still "Normal"** (review r5, minor 4): "The station is not being
-  served", "is temporarily shut down", "Grand is closed", "No boarding at this
-  station", "15 minutes late", "no longer stopping at Grand". Words to add:
-  `being serv`, `shut`, `late`, `no (stop|boarding)`, `no longer stop`, `n't stop`.
+- **Elevator alerts still "Normal"** (review r5, minor 4): a station closed without the word
+  "station", "platform" or "stop" ("Grand is closed"): the names of the stations are not read.
 - Regenerate `gtfs/` (`npm run update-stops`) when stops are added, at the
   latest before 2027-03-14 (end of the calendar).
 - Run `scripts/mutants.mjs` again after a change of a guard.
-
-## Next patch
-
-Next patch: a stop always answering 500 must not keep the timetables of the others from being read (src/api/transitous.js:273, :316, see review r5 minor 2); station closed or late under an elevator title still reads Normal (src/network.js:259); false Disrupted: Regular Metro Transit service suspended (src/network.js:175) and MetroLink service suspended between midnight and 4 AM read in the daytime (src/network.js:201)

@@ -32,7 +32,7 @@ export const TRANSITOUS_API_URL = 'https://api.transitous.org/api';
 export const TIMETABLE_COUNT = 100;
 /** A timetable is read again after this. */
 export const TIMETABLE_REFRESH_MS = 30 * 60_000;
-/** One that is running out is read again sooner, and so is a failed one. */
+/** One that is running out is read again sooner, and so is a failed one (`retryAfter`). */
 export const TIMETABLE_RETRY_MS = 5 * 60_000;
 /** While Transitous does not answer, a timetable older than this is dropped. */
 export const TIMETABLE_MAX_MS = 6 * 60 * 60_000;
@@ -47,9 +47,16 @@ const STOP_RADIUS_METERS = 5;
 
 /** Error of the Transitous API, with the explanation the user can read. */
 export class TransitousError extends Error {
-  constructor(message) {
+  /**
+   * @param {string} message
+   * @param {{ status?: number, paused?: boolean }} [details] `paused`: nothing was
+   *   sent, Transitous is left alone after a failure (src/api/http.js)
+   */
+  constructor(message, { status, paused = false } = {}) {
     super(message);
     this.name = 'TransitousError';
+    this.status = status;
+    this.paused = paused;
     this.userMessage = {
       en: 'The timetable service (Transitous) is not answering right now: a later refresh will try again.',
       fr: 'Le service d’horaires (Transitous) ne répond pas pour l’instant : un prochain rafraîchissement réessaiera.',
@@ -68,12 +75,16 @@ async function getStopTimes(id) {
       headers: { Accept: 'application/json' },
     });
   } catch (err) {
-    const why = err instanceof SourcePausedError ? '' : 'Transitous unreachable: ';
-    throw new TransitousError(`${why}${err.message}`);
+    const paused = err instanceof SourcePausedError;
+    throw new TransitousError(`${paused ? '' : 'Transitous unreachable: '}${err.message}`, {
+      paused,
+    });
   }
   if (!response.ok) {
     await response.body?.cancel().catch(() => {});
-    throw new TransitousError(`Transitous answered HTTP ${response.status}`);
+    throw new TransitousError(`Transitous answered HTTP ${response.status}`, {
+      status: response.status,
+    });
   }
   let payload;
   try {
@@ -248,9 +259,10 @@ function describe(stop, departures) {
 
 /**
  * The timetables read, per stop code. `at` (the last good read) and `attempt`
- * (the last read) are on the monotonic clock.
+ * (the last read) are on the monotonic clock; `failures` counts the reads refused
+ * in a row, not those the pause held back.
  * @type {Map<string, { at: number, attempt: number, departures: ScheduledDeparture[] | null,
- *   full: boolean, description: object | null, error: Error | null,
+ *   full: boolean, failures: number, description: object | null, error: Error | null,
  *   pending: Promise<void> | null }>}
  */
 const timetables = new Map();
@@ -269,13 +281,45 @@ function usable(entry, nowSeconds, mono) {
   return entry.departures.length === 0 || entry.departures.at(-1).scheduled >= nowSeconds;
 }
 
+/**
+ * How long a stop waits after a read that failed. All the stops share the pause of
+ * Transitous (src/api/http.js), so one refused each time must not use up every end
+ * of it: it waits 5, 10, 20 then 30 minutes, when a read the pause held back is made
+ * as soon as it ends.
+ * @param {{ error: TransitousError, failures: number }} entry
+ */
+function retryAfter({ error, failures }) {
+  if (error.paused) return 0;
+  // A stop Transitous does not know will not be there in five minutes.
+  if (error.status === 404) return TIMETABLE_REFRESH_MS;
+  // `due` caps it at half an hour, as for any timetable.
+  return TIMETABLE_RETRY_MS * 2 ** (failures - 1);
+}
+
+/**
+ * Whether a stop leaves the end of a pause to another one. Whoever asks first pauses
+ * Transitous again when it is refused, for longer each time: the stops always
+ * refused, first in the list, would keep the others waiting for hours. The one
+ * refused the least goes first.
+ * @param {{ failures: number }} entry
+ * @param {number} mono
+ */
+function letsOthersGo(entry, mono) {
+  return [...timetables.values()].some(
+    ({ error, failures, attempt }) =>
+      error?.paused && failures < entry.failures && mono - attempt < TIMETABLE_REFRESH_MS,
+  );
+}
+
 /** Whether a timetable is to be read (again) now. */
 function due(entry, nowSeconds, mono) {
+  if (letsOthersGo(entry, mono)) return false;
   const sinceAttempt = mono - entry.attempt;
   // Monotonic age; a negative one is stale.
   if (sinceAttempt < 0 || sinceAttempt >= TIMETABLE_REFRESH_MS) return true;
+  if (entry.error) return sinceAttempt >= retryAfter(entry);
   if (sinceAttempt < TIMETABLE_RETRY_MS) return false;
-  if (entry.error || !usable(entry, nowSeconds, mono)) return true;
+  if (!usable(entry, nowSeconds, mono)) return true;
   const left = entry.departures.filter((next) => next.scheduled >= nowSeconds).length;
   return entry.full && left < FEW_DEPARTURES;
 }
@@ -306,6 +350,7 @@ export async function timetableOf(code, { mono = performance.now(), now = Date.n
       attempt: -Infinity,
       departures: null,
       full: false,
+      failures: 0,
       description: null,
       error: null,
       pending: null,
@@ -316,12 +361,16 @@ export async function timetableOf(code, { mono = performance.now(), now = Date.n
     entry.attempt = mono;
     entry.pending = readTimetable(stop)
       .then(({ departures, full }) => {
-        Object.assign(entry, { at: mono, departures, full, error: null });
+        Object.assign(entry, { at: mono, departures, full, error: null, failures: 0 });
         entry.description = describe(stop, departures);
       })
       .catch((err) => {
         entry.error = err;
-        logger.warn(`Timetable of stop ${stop.code} not read: ${err.message}`);
+        if (!err.paused) entry.failures += 1;
+        // A read held back by the pause is tried again at every refresh: not a line each.
+        logger[err.paused ? 'debug' : 'warn'](
+          `Timetable of stop ${stop.code} not read: ${err.message}`,
+        );
       })
       .finally(() => {
         entry.pending = null;

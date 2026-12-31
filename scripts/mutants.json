@@ -872,7 +872,7 @@
   {
     "name": "an hour not read as later",
     "file": "src/network.js",
-    "from": "|(?:after|from|before) \\d{1,2}(?::\\d\\d)? ?(?:[ap]\\.?m|$)",
+    "from": "(?:after|from|before|between) (?:midnight\\b|noon\\b|\\d{1,2}(?::\\d\\d)? ?(?:[ap]\\.?m|$))|",
     "to": ""
   },
   {
@@ -1106,7 +1106,7 @@
   {
     "name": "a failure waits half an hour",
     "file": "src/api/transitous.js",
-    "from": "if (entry.error || !usable(entry, nowSeconds, mono)) return true;",
+    "from": "if (entry.error) return sinceAttempt >= retryAfter(entry);",
     "to": ""
   },
   {
@@ -2048,68 +2048,68 @@
   {
     "name": "r4: minor 2: a single track not read",
     "file": "src/network.js",
-    "from": "(?:delay|single.?track|skip|bypass|not (?:be )?(?:stop|serv))",
-    "to": "(?:delay|skip|bypass|not (?:be )?(?:stop|serv))"
+    "from": "delay|single.?track|skip|bypass|late\\b|not (?:be |being )?(?:stop|serv)",
+    "to": "delay|skip|bypass|late\\b|not (?:be |being )?(?:stop|serv)"
   },
   {
     "name": "r4: minor 2: a stop skipped not read",
     "file": "src/network.js",
-    "from": "(?:delay|single.?track|skip|bypass|not (?:be )?(?:stop|serv))",
-    "to": "(?:delay|single.?track|bypass|not (?:be )?(?:stop|serv))"
+    "from": "delay|single.?track|skip|bypass|late\\b|not (?:be |being )?(?:stop|serv)",
+    "to": "delay|single.?track|bypass|late\\b|not (?:be |being )?(?:stop|serv)"
   },
   {
     "name": "r4: minor 2: a stop bypassed not read",
     "file": "src/network.js",
-    "from": "(?:delay|single.?track|skip|bypass|not (?:be )?(?:stop|serv))",
-    "to": "(?:delay|single.?track|skip|not (?:be )?(?:stop|serv))"
+    "from": "delay|single.?track|skip|bypass|late\\b|not (?:be |being )?(?:stop|serv)",
+    "to": "delay|single.?track|skip|late\\b|not (?:be |being )?(?:stop|serv)"
   },
   {
     "name": "r4: minor 2: \"will not stop\" not read",
     "file": "src/network.js",
-    "from": "(?:delay|single.?track|skip|bypass|not (?:be )?(?:stop|serv))",
-    "to": "(?:delay|single.?track|skip|bypass|not (?:be )?(?:serv))"
+    "from": "delay|single.?track|skip|bypass|late\\b|not (?:be |being )?(?:stop|serv)",
+    "to": "delay|single.?track|skip|bypass|late\\b|not (?:be |being )?(?:serv)"
   },
   {
     "name": "r4: minor 2: \"will not be served\" not read",
     "file": "src/network.js",
-    "from": "(?:delay|single.?track|skip|bypass|not (?:be )?(?:stop|serv))",
-    "to": "(?:delay|single.?track|skip|bypass|not (?:be )?(?:stop))"
+    "from": "delay|single.?track|skip|bypass|late\\b|not (?:be |being )?(?:stop|serv)",
+    "to": "delay|single.?track|skip|bypass|late\\b|not (?:be |being )?(?:stop)"
   },
   {
     "name": "r4: minor 2: \"not be\" not read",
     "file": "src/network.js",
-    "from": "(?:delay|single.?track|skip|bypass|not (?:be )?(?:stop|serv))",
-    "to": "(?:delay|single.?track|skip|bypass|not (?:stop|serv))"
+    "from": "delay|single.?track|skip|bypass|late\\b|not (?:be |being )?(?:stop|serv)",
+    "to": "delay|single.?track|skip|bypass|late\\b|not (?:being )?(?:stop|serv)"
   },
   {
     "name": "r4: minor 2: \"closed\" not read",
     "file": "src/network.js",
-    "from": "\\bclos(?:ed|es|ing|ures?)\\b",
-    "to": "\\bclos(?:es|ing|ures?)\\b"
+    "from": "(?:clos(?:ed|es|ing|ures?)|shut)",
+    "to": "(?:clos(?:es|ing|ures?)|shut)"
   },
   {
     "name": "r4: minor 2: \"closes\" not read",
     "file": "src/network.js",
-    "from": "\\bclos(?:ed|es|ing|ures?)\\b",
-    "to": "\\bclos(?:ed|ing|ures?)\\b"
+    "from": "(?:clos(?:ed|es|ing|ures?)|shut)",
+    "to": "(?:clos(?:ed|ing|ures?)|shut)"
   },
   {
     "name": "r4: minor 2: \"closing\" not read",
     "file": "src/network.js",
-    "from": "\\bclos(?:ed|es|ing|ures?)\\b",
-    "to": "\\bclos(?:ed|es|ures?)\\b"
+    "from": "(?:clos(?:ed|es|ing|ures?)|shut)",
+    "to": "(?:clos(?:ed|es|ures?)|shut)"
   },
   {
     "name": "r4: minor 2: \"closure\" not read",
     "file": "src/network.js",
-    "from": "\\bclos(?:ed|es|ing|ures?)\\b",
-    "to": "\\bclos(?:ed|es|ing)\\b"
+    "from": "(?:clos(?:ed|es|ing|ures?)|shut)",
+    "to": "(?:clos(?:ed|es|ing)|shut)"
   },
   {
     "name": "r4: minor 2: \"closest\" read as a closing",
     "file": "src/network.js",
-    "from": "\\bclos(?:ed|es|ing|ures?)\\b",
-    "to": "\\bclos"
+    "from": "(?:clos(?:ed|es|ing|ures?)|shut)\\b",
+    "to": "(?:clos|shut)"
   },
   {
     "name": "r4: minor 2: a station closed not read",
@@ -2144,14 +2144,14 @@
   {
     "name": "r4: minor 2: the escalators closed read as their station",
     "file": "src/network.js",
-    "from": "\\b(?:elevator|escalator)s?(?: (?:is|are|has|have|been|will|be))* closed\\b",
-    "to": "\\b(?:elevator)s?(?: (?:is|are|has|have|been|will|be))* closed\\b"
+    "from": "/\\b(?:elevator|escalator)s?(?: (?:is|are|has|have|been|will|be|temporarily",
+    "to": "/\\b(?:elevator)s?(?: (?:is|are|has|have|been|will|be|temporarily"
   },
   {
     "name": "r4: minor 2: \"the elevator is closed\" read as its station",
     "file": "src/network.js",
-    "from": "\\b(?:elevator|escalator)s?(?: (?:is|are|has|have|been|will|be))* closed\\b",
-    "to": "\\b(?:elevator|escalator)s? closed\\b"
+    "from": "(?: (?:is|are|has|have|been|will|be|temporarily|currently|now))* (?:closed|shut)",
+    "to": " (?:closed|shut)"
   },
   {
     "name": "r4: minor 7: another service read as the trains",
@@ -2260,5 +2260,179 @@
     "file": "src/network.js",
     "from": "(?:(?:transit|passenger) ){0,2}",
     "to": ""
+  },
+  {
+    "name": "a stop refused for good keeps the others from being read",
+    "file": "src/api/transitous.js",
+    "from": "  if (letsOthersGo(entry, mono)) return false;\n",
+    "to": ""
+  },
+  {
+    "name": "a refused stop is asked again every 5 minutes",
+    "file": "src/api/transitous.js",
+    "from": "TIMETABLE_RETRY_MS * 2 ** (failures - 1)",
+    "to": "TIMETABLE_RETRY_MS"
+  },
+  {
+    "name": "a read held back by the pause waits like a refused one",
+    "file": "src/api/transitous.js",
+    "from": "  if (error.paused) return 0;\n",
+    "to": ""
+  },
+  {
+    "name": "an unknown stop asked again after 5 minutes",
+    "file": "src/api/transitous.js",
+    "from": "  if (error.status === 404) return TIMETABLE_REFRESH_MS;\n",
+    "to": ""
+  },
+  {
+    "name": "a stop removed keeps the others waiting",
+    "file": "src/api/transitous.js",
+    "from": " && mono - attempt < TIMETABLE_REFRESH_MS",
+    "to": ""
+  },
+  {
+    "name": "a stop refused as often lets the others go",
+    "file": "src/api/transitous.js",
+    "from": "failures < entry.failures",
+    "to": "failures <= entry.failures"
+  },
+  {
+    "name": "a pause counts as a refusal",
+    "file": "src/api/transitous.js",
+    "from": "if (!err.paused) entry.failures += 1;",
+    "to": "entry.failures += 1;"
+  },
+  {
+    "name": "the refusals are not counted",
+    "file": "src/api/transitous.js",
+    "from": "if (!err.paused) entry.failures += 1;",
+    "to": ""
+  },
+  {
+    "name": "a stop that answers keeps its refusals",
+    "file": "src/api/transitous.js",
+    "from": "error: null, failures: 0 }",
+    "to": "error: null }"
+  },
+  {
+    "name": "\"Regular Metro service\" read as the service",
+    "file": "src/network.js",
+    "from": "regular|normal)(?: (?:metrolink|metro|transit|passenger|",
+    "to": "regular|normal)(?: (?:metrolink|transit|passenger|"
+  },
+  {
+    "name": "\"Regular transit service\" read as the service",
+    "file": "src/network.js",
+    "from": "regular|normal)(?: (?:metrolink|metro|transit|passenger|",
+    "to": "regular|normal)(?: (?:metrolink|metro|passenger|"
+  },
+  {
+    "name": "\"Regular passenger service\" read as the service",
+    "file": "src/network.js",
+    "from": "regular|normal)(?: (?:metrolink|metro|transit|passenger|",
+    "to": "regular|normal)(?: (?:metrolink|metro|transit|"
+  },
+  {
+    "name": "\"between\" two hours read as now",
+    "file": "src/network.js",
+    "from": "(?:after|from|before|between) (?:midnight\\b|noon\\b|",
+    "to": "(?:after|from|before) (?:midnight\\b|noon\\b|"
+  },
+  {
+    "name": "\"midnight\" read as now",
+    "file": "src/network.js",
+    "from": "(?:after|from|before|between) (?:midnight\\b|noon\\b|",
+    "to": "(?:after|from|before|between) (?:noon\\b|"
+  },
+  {
+    "name": "\"noon\" read as now",
+    "file": "src/network.js",
+    "from": "(?:after|from|before|between) (?:midnight\\b|noon\\b|",
+    "to": "(?:after|from|before|between) (?:midnight\\b|"
+  },
+  {
+    "name": "\"between 1 and 4 AM\" read as now",
+    "file": "src/network.js",
+    "from": "|between \\d{1,2}(?::\\d\\d)? (?:and|to) \\d{1,2}(?::\\d\\d)? ?[ap]\\.?m",
+    "to": ""
+  },
+  {
+    "name": "\"late\" not read",
+    "file": "src/network.js",
+    "from": "delay|single.?track|skip|bypass|late\\b|not (?:be |being )?(?:stop|serv)",
+    "to": "delay|single.?track|skip|bypass|not (?:be |being )?(?:stop|serv)"
+  },
+  {
+    "name": "\"later\" read as late",
+    "file": "src/network.js",
+    "from": "delay|single.?track|skip|bypass|late\\b|not (?:be |being )?(?:stop|serv)",
+    "to": "delay|single.?track|skip|bypass|late|not (?:be |being )?(?:stop|serv)"
+  },
+  {
+    "name": "\"not being served\" not read",
+    "file": "src/network.js",
+    "from": "delay|single.?track|skip|bypass|late\\b|not (?:be |being )?(?:stop|serv)",
+    "to": "delay|single.?track|skip|bypass|late\\b|not (?:be |)?(?:stop|serv)"
+  },
+  {
+    "name": "\"no stop\" not read",
+    "file": "src/network.js",
+    "from": "no (?:stops?|boarding)\\b",
+    "to": "no (?:boarding)\\b"
+  },
+  {
+    "name": "\"no boarding\" not read",
+    "file": "src/network.js",
+    "from": "no (?:stops?|boarding)\\b",
+    "to": "no (?:stops?)\\b"
+  },
+  {
+    "name": "\"no stopgap\" read as no stop",
+    "file": "src/network.js",
+    "from": "no (?:stops?|boarding)\\b",
+    "to": "no (?:stops?|boarding)"
+  },
+  {
+    "name": "\"no longer stopping\" not read",
+    "file": "src/network.js",
+    "from": "no longer (?:stop|serv)",
+    "to": "no longer (?:serv)"
+  },
+  {
+    "name": "\"no longer served\" not read",
+    "file": "src/network.js",
+    "from": "no longer (?:stop|serv)",
+    "to": "no longer (?:stop)"
+  },
+  {
+    "name": "\"don’t stop\" not read",
+    "file": "src/network.js",
+    "from": "n['’]t (?:be |being )?(?:stop|serv)",
+    "to": "n['’]t (?:be |being )?(?:serv)"
+  },
+  {
+    "name": "\"isn't being served\" not read",
+    "file": "src/network.js",
+    "from": "n['’]t (?:be |being )?(?:stop|serv)",
+    "to": "n['’]t (?:stop|serv)"
+  },
+  {
+    "name": "\"shut\" not read",
+    "file": "src/network.js",
+    "from": "(?:clos(?:ed|es|ing|ures?)|shut)",
+    "to": "(?:clos(?:ed|es|ing|ures?))"
+  },
+  {
+    "name": "the elevator shut read as its station",
+    "file": "src/network.js",
+    "from": "(?:closed|shut)\\b",
+    "to": "(?:closed)\\b"
+  },
+  {
+    "name": "the elevator temporarily shut read as its station",
+    "file": "src/network.js",
+    "from": "|be|temporarily|currently|now))*",
+    "to": "|be|currently|now))*"
   }
 ]

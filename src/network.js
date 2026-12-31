@@ -173,7 +173,7 @@ const STOPPED = [
 
 /** A part of the service only: the regular timetable, or a few trains. */
 const PARTLY =
-  /\b(?:regular|normal)(?: (?:metrolink|light|rail|red|blue|and|lines?|trains?|weekday))* (?:service|schedule|operations)\b|\b(?:one|two|three|four|five|some|several|few|\d+)(?: (?:metrolink|light|rail|red|blue|and|lines?|scheduled))* (?:trains?|trips?)(?: (?:is|are|was|were|has|have|been))* (?:suspended|cancell?ed|halted|stopped)\b/i;
+  /\b(?:regular|normal)(?: (?:metrolink|metro|transit|passenger|light|rail|red|blue|and|lines?|trains?|weekday))* (?:service|schedule|operations)\b|\b(?:one|two|three|four|five|some|several|few|\d+)(?: (?:metrolink|light|rail|red|blue|and|lines?|scheduled))* (?:trains?|trips?)(?: (?:is|are|was|were|has|have|been))* (?:suspended|cancell?ed|halted|stopped)\b/i;
 
 /** Nothing happens to them: "No Red Line trains delayed". */
 const UNTOUCHED =
@@ -199,7 +199,7 @@ const SERVICE_BACK =
  * judged by the clock (`isLater`).
  */
 const NOT_NOW =
-  /\b(?:will|tomorrow|weekend|weekday|upcoming|planned|next|(?:starting|beginning)(?! (?:right )?now\b| immediately\b)|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|(?:january|february|march|april|may|june|july|august|september|october|november|december) \d|(?:after|from|before) \d{1,2}(?::\d\d)? ?(?:[ap]\.?m|$))/i;
+  /\b(?:will|tomorrow|weekend|weekday|upcoming|planned|next|(?:starting|beginning)(?! (?:right )?now\b| immediately\b)|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|(?:january|february|march|april|may|june|july|august|september|october|november|december) \d|(?:after|from|before|between) (?:midnight\b|noon\b|\d{1,2}(?::\d\d)? ?(?:[ap]\.?m|$))|between \d{1,2}(?::\d\d)? (?:and|to) \d{1,2}(?::\d\d)? ?[ap]\.?m)/i;
 
 const TONIGHT = /\b(?:tonight|this evening)\b/i;
 /** An hour of the evening, that may still be to come: "late tonight", "at 10 PM". */
@@ -257,12 +257,13 @@ const NOT_THE_TRAINS =
   /\b(?:elevator|escalator|customer|out of|from|not in|be in|back (?:in|to)|return\w* to) service\b|\b(?:metrolink|light rail) (?=(?:elevator|escalator|station|platform)s?\b)/gi;
 // Never "Normal" either when it tells of a delay, a stop passed by, or a closing
 // and a station: the words are enough, whatever the sentence.
-const TROUBLE = /\b(?:delay|single.?track|skip|bypass|not (?:be )?(?:stop|serv))/i;
-const CLOSING = /\bclos(?:ed|es|ing|ures?)\b/i;
+const TROUBLE =
+  /\b(?:delay|single.?track|skip|bypass|late\b|not (?:be |being )?(?:stop|serv)|no (?:stops?|boarding)\b|no longer (?:stop|serv))|n['’]t (?:be |being )?(?:stop|serv)/i;
+const CLOSING = /\b(?:clos(?:ed|es|ing|ures?)|shut)\b/i;
 const PLACE_OF_TRAINS = /\b(?:station|platform|stop)s?\b/i;
 /** The closing of the elevator itself: "Elevator Closed at Union Station". */
 const ELEVATOR_CLOSED =
-  /\b(?:elevator|escalator)s?(?: (?:is|are|has|have|been|will|be))* closed\b/gi;
+  /\b(?:elevator|escalator)s?(?: (?:is|are|has|have|been|will|be|temporarily|currently|now))* (?:closed|shut)\b/gi;
 /** Its trains stop there, not on the line: "No trains at this station". */
 const AT_THE_STATION = /\b(?:here|this station|at(?! this (?:time|moment)\b))\b/i;
 

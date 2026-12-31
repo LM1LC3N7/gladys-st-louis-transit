@@ -470,6 +470,50 @@ test('r5 minor 3: the transit or passenger service is that of the trains', () =>
   }
 });
 
+test('r5 minor 4: a station closed, late or not served under an elevator title is a notice', () => {
+  const { NORMAL, NOTICE } = LINE_STATUS;
+  for (const [description, expected] of [
+    ['The station is not being served.', NOTICE],
+    ['The station is temporarily shut down.', NOTICE],
+    ['Platform shut.', NOTICE],
+    ['Red and Blue are 15 minutes late.', NOTICE],
+    ['Red and Blue are no longer stopping at Grand.', NOTICE],
+    ['Grand is no longer served.', NOTICE],
+    ['Red and Blue don’t stop at Grand.', NOTICE],
+    ["Grand isn't being served.", NOTICE],
+    ['No boarding at this station.', NOTICE],
+    ['No stop at Grand.', NOTICE],
+    // The elevator itself, or nothing of the sort.
+    ['The elevator is temporarily shut down at the station.', NORMAL],
+    ['The escalator is shut at the station.', NORMAL],
+    ['An update follows later at the station.', NORMAL],
+    ['There is no stopgap at the station.', NORMAL],
+  ]) {
+    const [red] = tidied([written(['red'], 'Elevator Out of Service', description)]).lines;
+    assert.equal(red.status, expected, description);
+  }
+});
+
+test('r5: the regular service only, or some hours of the day, is a notice', () => {
+  const { NOTICE, DISRUPTED } = LINE_STATUS;
+  for (const [title, expected] of [
+    ['Regular Metro Transit service suspended', NOTICE],
+    ['Regular MetroLink passenger service suspended', NOTICE],
+    ['MetroLink service suspended between midnight and 4 AM', NOTICE],
+    ['MetroLink service suspended from midnight to 4 AM', NOTICE],
+    ['MetroLink service suspended between 1 and 4 AM', NOTICE],
+    ['MetroLink service suspended between 11:30 PM and 4 AM', NOTICE],
+    ['MetroLink service suspended after noon', NOTICE],
+    // Places, not hours.
+    ['Metro Transit service suspended', DISRUPTED],
+    ['MetroLink service suspended between Grand and Union Station', DISRUPTED],
+    ['MetroLink service suspended between 8th & Pine and Grand', DISRUPTED],
+    ['MetroLink service suspended from 5th Street to Grand', DISRUPTED],
+  ]) {
+    assert.equal(statuses(tidied([written(['red'], title)])).red, expected, title);
+  }
+});
+
 test('an alert without a route that names the trains or both lines is theirs', () => {
   const nameless = (title) => ({ headerText: [{ text: title, language: 'en' }] });
   const { NOTICE, DISRUPTED } = LINE_STATUS;

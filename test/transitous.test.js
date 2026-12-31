@@ -21,7 +21,8 @@ import {
   TIMETABLE_RETRY_MS,
   TransitousError,
 } from '../src/api/transitous.js';
-import { distanceMeters } from '../src/api/stops.js';
+import { distanceMeters, stopByCode } from '../src/api/stops.js';
+import { clearPauses, setHttpClock } from '../src/api/http.js';
 import { stopTimesPayload } from './helpers/fixtures.js';
 import { NETWORK } from '../src/network.js';
 import { restoreFetch, stubFetch } from './helpers/stubFetch.js';
@@ -34,7 +35,11 @@ const every = (minutes, count) =>
 const at = (ms) => ({ mono: 1_000_000 + ms, now: NOW + ms });
 
 beforeEach(() => clearTransitousCache());
-afterEach(() => restoreFetch());
+afterEach(() => {
+  restoreFetch();
+  setHttpClock();
+  clearPauses();
+});
 
 test('Transitous ids give back the GTFS ids', () => {
   assert.equal(gtfsId('us-mo-Metro-stlouis_7852'), '7852');
@@ -286,4 +291,123 @@ test('the timetable ages on the monotonic clock, never on the wall clock', async
   assert.equal(calls.length, 2);
   await timetableOf('4088', { mono: 4_002_000, now: NOW });
   assert.equal(calls.length, 2);
+});
+
+// --- Stops Transitous always refuses ------------------------------------------------
+
+const MINUTE = 60_000;
+const down = { status: 500, body: '' };
+/** Five light rail stations, asked in this order. */
+const STATIONS = ['10599', '10600', '10601', '10602', '10603'];
+
+test('a failed timetable is asked again after 5 minutes, an unknown stop after half an hour', async () => {
+  for (const [status, wait] of [
+    [500, TIMETABLE_RETRY_MS],
+    [404, TIMETABLE_REFRESH_MS],
+  ]) {
+    clearTransitousCache();
+    const calls = stubFetch({ '/v5/stoptimes': { status, body: '' } });
+    await assert.rejects(timetableOf('4088', at(0)), (err) => err.status === status);
+    clearPauses();
+    await assert.rejects(timetableOf('4088', at(wait - 1)), TransitousError);
+    assert.equal(calls.length, 1, `${status}`);
+    await assert.rejects(timetableOf('4088', at(wait)), TransitousError);
+    assert.equal(calls.length, 2, `${status}`);
+  }
+});
+
+/** Several stops asked one after the other, as the refresh loop does. */
+function everyStop(codes, answer) {
+  let minute = 0;
+  const codeOf = (url) => {
+    const id = gtfsId(new URL(url).searchParams.get('stopId'));
+    return codes.find((code) => stopByCode(code).query.includes(id));
+  };
+  const calls = stubFetch({
+    '/v5/stoptimes': (url) => {
+      const code = codeOf(url);
+      const [stopId] = stopByCode(code).ids;
+      return answer(code, minute) ?? stopTimesPayload(NOW, [{ minutes: 2000, stopId }]);
+    },
+  });
+  setHttpClock({ monotonic: () => 1_000_000 + minute * MINUTE });
+  return {
+    /** @returns {Promise<{ known: string[], asked: string[] }>} */
+    async at(next) {
+      minute = next;
+      const before = calls.length;
+      const known = [];
+      for (const code of codes) {
+        await timetableOf(code, at(minute * MINUTE)).then(
+          () => known.push(code),
+          () => {},
+        );
+      }
+      await new Promise((resolve) => setImmediate(resolve));
+      return { known, asked: calls.slice(before).map(({ url }) => codeOf(url)) };
+    },
+  };
+}
+
+for (const broken of [1, 3]) {
+  test(`${broken} station(s) always refused, first in the list: the others are read all the same`, async () => {
+    const refused = STATIONS.slice(0, broken);
+    const good = STATIONS.slice(broken);
+    const stops = everyStop(STATIONS, (code) => (refused.includes(code) ? down : undefined));
+    const reads = Object.fromEntries(STATIONS.map((code) => [code, 0]));
+    for (let minute = 0; minute <= 360; minute += 1) {
+      const { known, asked } = await stops.at(minute);
+      for (const code of asked) reads[code] += 1;
+      if (minute >= 10) assert.deepEqual(known, good, `minute ${minute}`);
+    }
+    // One read per half hour, as without any error; the refused ones are still tried.
+    for (const code of good) assert.ok(reads[code] >= 11, `${code}: ${reads[code]}`);
+    for (const code of refused) assert.ok(reads[code] >= 8, `${code}: ${reads[code]}`);
+  });
+}
+
+test('after a failure of everything, the stations refused for good go last', async () => {
+  const refused = STATIONS.slice(0, 2);
+  const good = STATIONS.slice(2);
+  for (const step of [1, 5, 10]) {
+    clearTransitousCache();
+    clearPauses();
+    const stops = everyStop(STATIONS, (code, minute) =>
+      (minute >= 100 && minute < 340) || refused.includes(code) ? down : undefined,
+    );
+    for (let minute = 0; minute <= 900; minute += step) {
+      const { known } = await stops.at(minute);
+      // Those known before the failure stay known for 6 hours.
+      if (minute >= 100) assert.deepEqual(known, good, `every ${step} min, minute ${minute}`);
+    }
+  }
+});
+
+test('a stop nobody asks about any more keeps no other waiting', async () => {
+  const codes = STATIONS.slice(0, 2);
+  const stops = everyStop(codes, () => down);
+  // The first one is refused, the second held back by the pause, then removed.
+  assert.deepEqual((await stops.at(0)).asked, [codes[0]]);
+  codes.pop();
+  const asked = [];
+  for (let minute = 1; minute <= 40; minute += 1) {
+    if ((await stops.at(minute)).asked.length > 0) asked.push(minute);
+  }
+  // Half an hour lost, once.
+  assert.deepEqual(asked, [30, 40]);
+});
+
+test('a stop answered at last starts again from 5 minutes', async () => {
+  let answer = down;
+  const stops = everyStop(STATIONS.slice(0, 1), () => answer);
+  const asked = async (...minutes) => {
+    const list = [];
+    for (const minute of minutes) if ((await stops.at(minute)).asked.length > 0) list.push(minute);
+    return list;
+  };
+  assert.deepEqual(await asked(0, 4.9, 5, 14.9, 15), [0, 5, 15]);
+  answer = undefined;
+  assert.deepEqual(await asked(34.9, 35), [35]);
+  answer = down;
+  assert.deepEqual(await asked(65, 69.9, 70), [65, 70]);
 });
