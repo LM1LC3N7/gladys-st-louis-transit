@@ -1,6 +1,6 @@
 {
   "name": "gladys-st-louis-transit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Gladys Assistant external integration for the transit of St. Louis (Missouri): next bus departures in real time, light rail timetable and line status, from the agency's open data. Unofficial.",
   "type": "module",

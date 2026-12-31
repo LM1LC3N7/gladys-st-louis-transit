@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-31
+
 ### Added
 
 - First version, derived from gladys-london-transit and gladys-halifax-transit
@@ -48,4 +50,5 @@ the notes of the version's GitHub Release.
   6 hours, `Retry-After` kept), saved in `/data`; the requests sent together that
   fail together count as one failure; bounded response bodies.
 
-[Unreleased]: https://github.com/LM1LC3N7/gladys-st-louis-transit/commits/main
+[Unreleased]: https://github.com/LM1LC3N7/gladys-st-louis-transit/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/LM1LC3N7/gladys-st-louis-transit/releases/tag/v0.1.1
