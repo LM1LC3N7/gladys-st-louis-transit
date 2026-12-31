@@ -125,3 +125,7 @@
 - Regenerate `gtfs/` (`npm run update-stops`) when stops are added, at the
   latest before 2027-03-14 (end of the calendar).
 - Run `scripts/mutants.mjs` again after a change of a guard.
+
+## Next patch
+
+Next patch: a stop always answering 500 must not keep the timetables of the others from being read (src/api/transitous.js:273, :316, see review r5 minor 2); station closed or late under an elevator title still reads Normal (src/network.js:259); false Disrupted: Regular Metro Transit service suspended (src/network.js:175) and MetroLink service suspended between midnight and 4 AM read in the daytime (src/network.js:201)
