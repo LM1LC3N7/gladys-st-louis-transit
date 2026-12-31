@@ -121,3 +121,10 @@
 - Regenerate `gtfs/` (`npm run update-stops`) when stops are added, at the
   latest before 2027-03-14 (end of the calendar).
 - Run `scripts/mutants.mjs` again after a change of a guard.
+
+## Next patch
+
+- Line status: an hour given for something else ("suspended since 8 AM, crews on site between 9 and
+  11 AM"), or a range in progress, gives a notice, not a disruption (`NOT_NOW`, `src/network.js`).
+- At the start, a healthy stop placed after K stops in error waits 2^K - 1 minutes, once
+  (`src/api/http.js`): the CHANGELOG says "however many".

@@ -171,9 +171,9 @@ const STOPPED = [
   '(?:^ *(?:the )?(?:service|train service)|\\b(?:metrolink|light rail|(?:red|blue)(?: (?:and|or|&) (?:red|blue))? lines?)(?: (?:train|service|lines?))*)(?: (?:is|are|has|have|been|now|currently|temporarily))* (?:out of service|unavailable)\\b',
 ].map((source) => new RegExp(source, 'i'));
 
-/** A part of the service only: the regular timetable, or a few trains. */
+/** A part of the service only: the regular timetable, or a few trains (not "shuttles replace regular service"). */
 const PARTLY =
-  /\b(?:regular|normal)(?: (?:metrolink|metro|transit|passenger|light|rail|red|blue|and|lines?|trains?|weekday))* (?:service|schedule|operations)\b|\b(?:one|two|three|four|five|some|several|few|\d+)(?: (?:metrolink|light|rail|red|blue|and|lines?|scheduled))* (?:trains?|trips?)(?: (?:is|are|was|were|has|have|been))* (?:suspended|cancell?ed|halted|stopped)\b/i;
+  /(?<!\b(?:replac(?:e|es|ing)|instead of|in place of) )\b(?:regular|normal)(?: (?:metrolink|metro|transit|passenger|light|rail|red|blue|and|lines?|trains?|weekday))* (?:service|schedule|operations)\b|\b(?:one|two|three|four|five|some|several|few|\d+)(?: (?:metrolink|light|rail|red|blue|and|lines?|scheduled))* (?:trains?|trips?)(?: (?:is|are|was|were|has|have|been))* (?:suspended|cancell?ed|halted|stopped)\b/i;
 
 /** Nothing happens to them: "No Red Line trains delayed". */
 const UNTOUCHED =
@@ -258,7 +258,7 @@ const NOT_THE_TRAINS =
 // Never "Normal" either when it tells of a delay, a stop passed by, or a closing
 // and a station: the words are enough, whatever the sentence.
 const TROUBLE =
-  /\b(?:delay|single.?track|skip|bypass|late\b|not (?:be |being )?(?:stop|serv)|no (?:stops?|boarding)\b|no longer (?:stop|serv))|n['’]t (?:be |being )?(?:stop|serv)/i;
+  /\b(?:delay|single.?track|skip|bypass|late\b(?! (?:january|february|march|april|may|june|july|august|september|october|november|december|spring|summer|fall|autumn|winter|\d{4})\b)|not (?:be |being )?(?:stop|serv)|no (?:stops?|boarding)\b(?! (?:is|are) )|no longer (?:stop|serv))|n['’]t (?:be |being )?(?:stop|serv)/i;
 const CLOSING = /\b(?:clos(?:ed|es|ing|ures?)|shut)\b/i;
 const PLACE_OF_TRAINS = /\b(?:station|platform|stop)s?\b/i;
 /** The closing of the elevator itself: "Elevator Closed at Union Station". */

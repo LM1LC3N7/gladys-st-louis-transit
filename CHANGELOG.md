@@ -17,7 +17,8 @@ the notes of the version's GitHub Release.
   go first, however many are in error.
 - Line status: a station closed, shut, not served or trains late, under an elevator title, is a notice
   (it could read "Normal"); "Regular Metro Transit service suspended" and a suspension between two
-  hours ("between midnight and 4 AM") are notices, not disruptions.
+  hours ("between midnight and 4 AM") are notices, not disruptions; all the trains suspended with
+  shuttles "replacing the regular service" is a disruption.
 
 ### Security
 

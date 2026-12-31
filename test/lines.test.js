@@ -622,6 +622,9 @@ test('r2 M4: an elevator title does not hide the trains of the description', () 
     // A delay, whatever it is of: rather a notice too many (review r4, minor 2).
     ['Elevator Out of Service', 'We apologize for the delay of the repair.', NOTICE],
     ['Elevator Out of Service', undefined, NORMAL],
+    ['Elevator Out of Service', 'The elevator will be back in late January.', NORMAL],
+    ['Elevator Out of Service', 'No stops are affected.', NORMAL],
+    ['Elevator Out of Service', 'Boarding is late, no stops at Grand.', NOTICE],
   ]) {
     const [red] = tidied([written(['red'], title, description)]).lines;
     assert.equal(red.status, expected, `${title} ${description}`);
@@ -697,6 +700,17 @@ test('the words of an alert are read in bounded time', () => {
     const started = performance.now();
     tidied([written(['red'], piece.repeat(1500), piece.repeat(1500))]);
     assert.ok(performance.now() - started < 500, piece);
+  }
+});
+
+test('shuttles that replace the regular service do not make a suspension partial', () => {
+  for (const title of [
+    'All MetroLink trains suspended, shuttle buses replace regular passenger service',
+    'All MetroLink trains suspended, shuttle buses running instead of regular service',
+    'All MetroLink trains suspended, buses replacing normal service',
+  ]) {
+    const { lines } = tidied([written(['red'], title)]);
+    assert.equal(lines[0].status, LINE_STATUS.DISRUPTED, title);
   }
 });
 
