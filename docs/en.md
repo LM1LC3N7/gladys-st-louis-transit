@@ -89,29 +89,30 @@ from the list, the card says it under the departures.
 - **Light rail status**: the service alerts of the agency, read every 2
   minutes.
 
-When the server answers with an error, is overloaded (HTTP 429, 5xx) or does
-not answer, the integration leaves it alone for a minute, then 2, 4… up to 6
-hours, or longer if the server asks for it (`Retry-After`, capped at 6
-hours). This pause survives a restart of the integration. One failed read
-changes nothing on the devices; after 3 failed reads in a row (or 5 minutes),
-they show 999 and an empty route (stops), `Unknown` (lines) and "No data
-right now" in the summary, and the status line of the integration says when
-the next try is, until the next good read.
+When the server answers with an error, is overloaded (HTTP 429, 5xx) or does not
+answer, the integration leaves it alone for a minute, then 2, 4… up to 6 hours,
+or longer if the server asks for it (`Retry-After`, capped at 6 hours). This
+pause survives a restart of the integration. One failed read changes nothing on
+the devices; after about 3 minutes (3 failed reads in a row at least), they show
+999 and an empty route (stops), `Unknown` (lines) and "No data right now" in the
+summary, and the status line of the integration says when the next try is, until
+the next good read. A line that went down or came back meanwhile starts its
+scenes at that read. After more than 5 minutes, “Departure approaching” does not
+announce late the thresholds crossed meanwhile.
 
-**The feeds may be withdrawn.** The rights of the agency's terms are
-"limited and revocable", and the data may stop without notice. If a feed
-disappears (HTTP 404 or 410, a web page or an error document served in its
-place, a redirect loop) or is refused (HTTP 401 or 403), the devices show
-999 / `Unknown` after 3 reads, never the last departures, and the status line
-says the feed is gone or refused, with the link to the developer page. The
-integration then reads it again after 5 minutes, 10, 30, then once an hour,
-until it comes back.
+**The feeds may be withdrawn.** The rights of the agency's terms are "limited
+and revocable", and the data may stop without notice. If a feed disappears (HTTP
+404 or 410, a web page or an error document served in its place, a redirect
+loop) or is refused (HTTP 401 or 403), the devices show 999 / `Unknown` after
+about 3 minutes, never the last departures, and the status line says the feed is
+gone or refused, with the link to the developer page. The integration then reads
+it again after 5 minutes, 10, 30, then once an hour, until it comes back.
 
 **A stopped feed.** If the real-time feed has not been updated for over 10
 minutes, or carries no date, no departure is shown and the stops fail with a
-message (999 after 3 reads): the timetable alone would not say that the buses
-are late or cancelled. At night, a feed without any trip is normal: the stops
-show the first departures of the morning, as scheduled.
+message (999 after about 3 minutes): the timetable alone would not say that the
+buses are late or cancelled. At night, a feed without any trip is normal: the
+stops show the first departures of the morning, as scheduled.
 
 ## Watching other stops (work, school…)
 
